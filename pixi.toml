@@ -1,0 +1,395 @@
+# bioenv —— 通用生物信息分析容器的环境规格（v0.3）
+# 设计说明见 docs/生信通用容器环境_调研与设计方案.md
+#
+# 分层原则（v0.1 实测求解失败后调整）：
+#   1. 只用 conda-forge + bioconda，不用 Anaconda defaults 渠道（>200 人企业商用需付费授权）。
+#   2. 同时锁定 linux-64 与 linux-aarch64 两个平台。
+#   3. 「分析环境」(bio) 只放 Python + R + 库，保证 rpy2 / reticulate / Jupyter 内核在同一解里；
+#      命令行工具按领域拆成若干小环境，构建时生成 /opt/bioenv/bin 下的包装脚本统一上 PATH。
+#      这样 htslib / libdeflate / numpy 等底层库的版本钉死只在小环境内部生效，不会互相拖累。
+
+[workspace]
+name = "bioenv"
+version = "0.3.0"
+channels = ["conda-forge", "bioconda"]
+platforms = ["linux-64", "linux-aarch64"]
+
+# ======================================================================== 分析环境 bio
+[feature.analysis.dependencies]
+python = "3.12.*"
+r-base = "4.5.*"
+pip = "*"
+uv = "*"
+# 交互与报告
+jupyterlab = "*"
+ipykernel = "*"
+nbconvert = "*"
+papermill = "*"
+r-irkernel = "*"
+rpy2 = "*"
+r-reticulate = "*"
+pandoc = "*"
+r-rmarkdown = "*"
+r-knitr = "*"
+weasyprint = "*"
+reportlab = "*"
+# Python 数据科学
+numpy = "*"
+scipy = "*"
+pandas = "*"
+polars = "*"
+pyarrow = "*"
+python-duckdb = "*"
+openpyxl = "*"
+scikit-learn = "*"
+statsmodels = "*"
+xgboost = "*"
+lightgbm = "*"
+optuna = "*"
+matplotlib = "*"
+seaborn = "*"
+plotly = "*"
+python-kaleido = "*"
+networkx = "*"
+lifelines = "*"
+pingouin = "*"
+umap-learn = "*"
+requests = "*"
+beautifulsoup4 = "*"
+lxml = "*"
+tqdm = "*"
+pyyaml = "*"
+# Python 生信
+biopython = "*"
+pysam = "*"
+pyfaidx = "*"
+pybedtools = "*"
+pyranges = "*"
+cyvcf2 = "*"
+scanpy = "*"
+anndata = "*"
+mudata = "*"
+muon = "*"
+squidpy = "*"
+scvelo = "*"
+scrublet = "*"
+harmonypy = "*"
+bbknn = "*"
+leidenalg = "*"
+python-igraph = "*"
+decoupler-py = "*"
+pydeseq2 = "*"
+gseapy = "*"
+mygene = "*"
+gget = "*"
+pybiomart = "*"
+scikit-bio = "*"
+scikit-image = "*"
+opencv = "*"
+# 化学信息学与结构（药研场景）
+rdkit = "*"
+openmm = "*"
+pdbfixer = "*"
+mdtraj = "*"
+biotite = "*"
+cobra = "*"
+python-libsbml = "*"
+# R 通用
+r-tidyverse = "*"
+"r-data.table" = "*"
+r-devtools = "*"
+r-remotes = "*"
+r-biocmanager = "*"
+r-pheatmap = "*"
+r-ggpubr = "*"
+r-ggrepel = "*"
+r-patchwork = "*"
+r-cowplot = "*"
+r-viridis = "*"
+r-rcolorbrewer = "*"
+r-survival = "*"
+r-survminer = "*"
+r-glmnet = "*"
+r-lme4 = "*"
+r-factominer = "*"
+r-factoextra = "*"
+r-rstatix = "*"
+r-janitor = "*"
+r-readxl = "*"
+r-writexl = "*"
+r-openxlsx = "*"
+r-vegan = "*"
+r-ape = "*"
+# R / Bioconductor 组学
+bioconductor-deseq2 = "*"
+bioconductor-edger = "*"
+bioconductor-limma = "*"
+bioconductor-apeglm = "*"
+bioconductor-tximport = "*"
+bioconductor-sva = "*"
+bioconductor-dexseq = "*"
+bioconductor-clusterprofiler = "*"
+bioconductor-enrichplot = "*"
+bioconductor-dose = "*"
+bioconductor-fgsea = "*"
+bioconductor-gsva = "*"
+"bioconductor-org.hs.eg.db" = "*"
+"bioconductor-org.mm.eg.db" = "*"
+bioconductor-genomicranges = "*"
+bioconductor-genomicfeatures = "*"
+bioconductor-rtracklayer = "*"
+bioconductor-biomart = "*"
+bioconductor-summarizedexperiment = "*"
+bioconductor-singlecellexperiment = "*"
+bioconductor-scater = "*"
+bioconductor-scran = "*"
+bioconductor-dropletutils = "*"
+bioconductor-singler = "*"
+bioconductor-celldex = "*"
+bioconductor-complexheatmap = "*"
+bioconductor-enhancedvolcano = "*"
+bioconductor-chipseeker = "*"
+bioconductor-diffbind = "*"
+bioconductor-maftools = "*"
+bioconductor-geoquery = "*"
+bioconductor-dada2 = "*"
+bioconductor-phyloseq = "*"
+bioconductor-flowcore = "*"
+bioconductor-xcms = "*"
+r-msigdbr = "*"
+r-wgcna = "*"
+r-seurat = "*"
+r-harmony = "*"
+r-enrichr = "*"
+# 少量与分析代码紧耦合的命令行
+samtools = "*"
+bcftools = "*"
+bedtools = "*"
+# 编译工具链（运行期少量源码安装 R/Python 包）
+c-compiler = "*"
+cxx-compiler = "*"
+fortran-compiler = "*"
+make = "*"
+cmake = "*"
+pkg-config = "*"
+# 通用命令行
+pigz = "*"
+zstd = "*"
+parallel = "*"
+jq = "*"
+csvtk = "*"
+seqkit = "*"
+git = "*"
+git-lfs = "*"
+curl = "*"
+wget = "*"
+
+# ======================================================================== 命令行工具环境
+# 质控与预处理
+[feature.qc.dependencies]
+python = "3.12.*"
+fastqc = "*"
+multiqc = "*"
+fastp = "*"
+cutadapt = "*"
+trim-galore = "*"
+trimmomatic = "*"
+seqkit = "*"
+seqtk = "*"
+umi_tools = "*"
+
+# 比对与比对后处理
+[feature.align.dependencies]
+python = "3.12.*"
+bwa = "*"
+bwa-mem2 = "*"
+bowtie2 = "*"
+hisat2 = "*"
+star = "*"
+minimap2 = "*"
+samtools = "*"
+sambamba = "*"
+mosdepth = "*"
+picard = "*"
+qualimap = "*"
+bedtools = "*"
+
+# 转录组定量与注释处理
+[feature.rnaquant.dependencies]
+python = "3.12.*"
+salmon = "*"
+kallisto = "*"
+subread = "*"
+rsem = "*"
+stringtie = "*"
+gffread = "*"
+agat = "*"
+samtools = "*"
+
+# 变异检测与群体遗传
+[feature.variant.dependencies]
+openjdk = "21.*"
+bcftools = "*"
+freebayes = "*"
+vcftools = "*"
+snpeff = "*"
+plink = "*"
+plink2 = "*"
+delly = "*"
+cnvkit = "*"
+samtools = "*"
+
+# 表观组：ChIP / ATAC / 甲基化
+[feature.epi.dependencies]
+python = "3.12.*"
+macs3 = "*"
+homer = "*"
+deeptools = "*"
+chromap = "*"
+bismark = "*"
+bowtie2 = "*"
+samtools = "*"
+ucsc-bedgraphtobigwig = "*"
+ucsc-bigwigtobedgraph = "*"
+ucsc-bedtobigbed = "*"
+ucsc-liftover = "*"
+
+# 序列比对、系统发育、蛋白同源搜索
+[feature.seq.dependencies]
+python = "3.12.*"
+blast = "*"
+diamond = "*"
+mmseqs2 = "*"
+hmmer = "*"
+mafft = "*"
+muscle = "*"
+clustalo = "*"
+trimal = "*"
+clipkit = "*"
+phykit = "*"
+iqtree = "*"
+fasttree = "*"
+raxml-ng = "*"
+cd-hit = "*"
+vsearch = "*"
+prodigal = "*"
+viennarna = "*"
+
+# 组装与评估（quast 在 aarch64 上仅有 py3.13 构建）
+[feature.asm.dependencies]
+python = "3.13.*"
+spades = "*"
+megahit = "*"
+flye = "*"
+quast = "*"
+busco = "*"
+
+# 长读长
+[feature.longread.dependencies]
+python = "3.12.*"
+minimap2 = "*"
+nanoplot = "*"
+sniffles = "*"
+samtools = "*"
+
+# 公共数据下载
+[feature.fetch.dependencies]
+sra-tools = "*"
+entrez-direct = "*"
+ncbi-datasets-cli = "*"
+
+# GATK（Java 17 体系；snpEff 5.2+ 需要 Java 21，二者分开）
+[feature.gatk.dependencies]
+openjdk = "17.*"
+gatk4 = "*"
+picard = "*"
+samtools = "*"
+
+# 宏基因组（数据库体量大、版本互相钉死）
+[feature.meta.dependencies]
+python = "3.12.*"
+kraken2 = "*"
+bracken = "*"
+metaphlan = "*"
+humann = "*"
+
+# Hi-C / 三维基因组（pairtools 仍要求 numpy<2）
+[feature.hic.dependencies]
+python = "3.11.*"
+pairtools = "*"
+cooler = "*"
+hicexplorer = "*"
+chromap = "*"
+samtools = "*"
+
+# 工作流引擎（在容器内以本地执行器运行，调用上面各环境的工具）
+[feature.wf.dependencies]
+python = "3.12.*"
+openjdk = "21.*"
+nextflow = "*"
+snakemake = "*"
+
+# 深度学习（CPU 版；GPU/NPU 版另出镜像标签）
+[feature.dl.dependencies]
+python = "3.12.*"
+pytorch = "*"
+scvi-tools = "*"
+scanpy = "*"
+transformers = "*"
+
+[feature.dl.pypi-dependencies]
+# conda 上 cellpose 依赖的 fastremap 无 linux-aarch64 构建，改走 PyPI wheel
+cellpose = "*"
+fair-esm = "*"
+
+# 兼容旧生态的独立 R 环境（R 4.3 + Bioconductor 3.18 + Seurat v4，兜底老论文脚本与代际互斥 R 包）
+[feature.r-legacy.dependencies]
+r-base = "4.3.*"
+r-tidyverse = "*"
+"r-data.table" = "*"
+r-irkernel = "*"
+r-biocmanager = "*"
+r-remotes = "*"
+r-devtools = "*"
+r-seurat = "4.*"
+r-harmony = "*"
+r-pheatmap = "*"
+r-ggpubr = "*"
+r-ggrepel = "*"
+r-patchwork = "*"
+r-survival = "*"
+r-survminer = "*"
+r-wgcna = "*"
+r-msigdbr = "*"
+bioconductor-deseq2 = "*"
+bioconductor-edger = "*"
+bioconductor-limma = "*"
+bioconductor-clusterprofiler = "*"
+bioconductor-fgsea = "*"
+"bioconductor-org.hs.eg.db" = "*"
+"bioconductor-org.mm.eg.db" = "*"
+bioconductor-complexheatmap = "*"
+bioconductor-enhancedvolcano = "*"
+bioconductor-singlecellexperiment = "*"
+bioconductor-scater = "*"
+bioconductor-scran = "*"
+bioconductor-genomicranges = "*"
+bioconductor-rtracklayer = "*"
+
+[environments]
+bio = { features = ["analysis"], no-default-feature = true }
+r-legacy = { features = ["r-legacy"], no-default-feature = true }
+qc = { features = ["qc"], no-default-feature = true }
+align = { features = ["align"], no-default-feature = true }
+rnaquant = { features = ["rnaquant"], no-default-feature = true }
+variant = { features = ["variant"], no-default-feature = true }
+epi = { features = ["epi"], no-default-feature = true }
+seq = { features = ["seq"], no-default-feature = true }
+asm = { features = ["asm"], no-default-feature = true }
+longread = { features = ["longread"], no-default-feature = true }
+fetch = { features = ["fetch"], no-default-feature = true }
+gatk = { features = ["gatk"], no-default-feature = true }
+meta = { features = ["meta"], no-default-feature = true }
+hic = { features = ["hic"], no-default-feature = true }
+dl = { features = ["dl"], no-default-feature = true }
+wf = { features = ["wf"], no-default-feature = true }

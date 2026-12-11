@@ -1,0 +1,34 @@
+schema_version: 1
+datasets:
+  GRCh38:
+    version: GRCh38.p14
+    path: genomes/GRCh38/
+    source: https://www.ncbi.nlm.nih.gov/datasets/genome/GCF_000001405.40/
+    organism: Homo sapiens
+    tools: [STAR, bwa, salmon, samtools]
+    checksum_file: genomes/GRCh38/SHA256SUMS
+  GRCm39:
+    version: GRCm39
+    path: genomes/GRCm39/
+    source: https://www.ncbi.nlm.nih.gov/datasets/genome/GCF_000001635.27/
+    organism: Mus musculus
+    tools: [STAR, bwa, salmon, samtools]
+    checksum_file: genomes/GRCm39/SHA256SUMS
+  MSigDB:
+    version: v2025.1.Hs
+    path: annotation/msigdb/v2025.1.Hs/
+    source: https://www.gsea-msigdb.org/gsea/msigdb/
+    tools: [fgsea, gseapy]
+    checksum_file: annotation/msigdb/v2025.1.Hs/SHA256SUMS
+  Biomni:
+    version: '部署时填写数据快照日期'
+    path: biomni_datalake/
+    source: https://github.com/snap-stanford/Biomni
+    tools: [python, Rscript]
+    checksum_file: biomni_datalake/SHA256SUMS
+  Kraken2:
+    version: standard-20250402
+    path: db/kraken2/standard/
+    source: https://benlangmead.github.io/aws-indexes/k2
+    tools: [kraken2, bracken]
+    checksum_file: db/kraken2/standard/SHA256SUMS

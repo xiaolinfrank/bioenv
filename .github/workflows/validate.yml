@@ -1,0 +1,41 @@
+name: Validate bioenv
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install validators
+        run: |
+          python -m pip install 'PyYAML>=6,<7'
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+      - name: Validate Pixi and tool catalogs with both Linux lock platforms
+        run: make validate PYTHON=python
+      - name: Check shell scripts
+        run: shellcheck -x scripts/env.sh scripts/entrypoint.sh
+      - name: Check Agent Skill frontmatter
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import yaml
+
+          path = Path('skills/bioenv/SKILL.md')
+          lines = path.read_text(encoding='utf-8').splitlines()
+          if not lines or lines[0].strip() != '---':
+              raise SystemExit(f'{path}: missing frontmatter')
+          closing = next((i for i, line in enumerate(lines[1:], 1) if line.strip() == '---'), None)
+          if closing is None:
+              raise SystemExit(f'{path}: missing frontmatter closing delimiter')
+          data = yaml.safe_load('\n'.join(lines[1:closing]))
+          if not isinstance(data, dict) or not data.get('name') or not data.get('description'):
+              raise SystemExit(f'{path}: frontmatter requires name and description')
+          PY

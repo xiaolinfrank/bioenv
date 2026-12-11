@@ -1,0 +1,254 @@
+#!/usr/bin/env python3
+"""Inspect and run tools in the bioenv image using only the Python standard library."""
+
+import argparse
+import ast
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import sys
+import tempfile
+
+
+ROOT = Path(os.environ.get("BIOENV_ROOT", "/opt/bioenv")).resolve()
+REFS = Path(os.environ.get("BIOENV_REFS_DIR", "/refs")).resolve()
+THREAD_VARS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
+               "VECLIB_MAXIMUM_THREADS", "NUMEXPR_NUM_THREADS", "BLIS_NUM_THREADS")
+
+
+def load_manifest():
+    data = json.loads((ROOT / "tools.json").read_text(encoding="utf-8"))
+    if data["schema_version"] != 1 or "bio" not in data["environments"]:
+        raise ValueError("Unsupported or incomplete tools.json")
+    names = set()
+    for tool in data["cli_tools"]:
+        if tool["name"] in names or tool["env"] not in data["environments"]:
+            raise ValueError(f"Duplicate tool or unknown environment: {tool['name']}")
+        names.add(tool["name"])
+    return data
+
+
+def output_json(data):
+    print(json.dumps(data, ensure_ascii=False, indent=2, default=str))
+
+
+def prefix(env):
+    return ROOT / ".pixi" / "envs" / env
+
+
+def refs_status():
+    mounted = REFS.is_mount()
+    mountinfo = Path("/proc/self/mountinfo")
+    if mountinfo.is_file():
+        for line in mountinfo.read_text(encoding="utf-8").splitlines():
+            field = line.split()[4]
+            mountpoint = re.sub(r"\\([0-7]{3})", lambda match: chr(int(match[1], 8)), field)
+            if mountpoint == str(REFS):
+                mounted = True
+                break
+    return {"path": str(REFS), "available": REFS.is_dir() and os.access(REFS, os.R_OK | os.X_OK),
+            "mounted": mounted, "manifest": (REFS / "MANIFEST.yaml").is_file()}
+
+
+def info(args, data):
+    versions = data["environments"]["bio"]["key_versions"]
+    result = {key: data[key] for key in ("bioenv_version", "tier", "platform", "lock_sha256", "lock_sha256_full")}
+    result.update(architecture=platform.machine(), environments=list(data["environments"]),
+                  python=versions.get("python"), r=versions.get("r-base"),
+                  bioconductor=versions.get("bioconductor-biocversion"), refs=refs_status())
+    if args.json:
+        output_json(result)
+    else:
+        print(f"bioenv {result['bioenv_version']} · {result['tier']} · {result['platform']} ({result['architecture']})")
+        print(f"Lock SHA-256: {result['lock_sha256']} ({result['lock_sha256_full']})")
+        print(f"Python {result['python']} · R {result['r']} · Bioconductor {result['bioconductor']}")
+        print("Environments:", ", ".join(result["environments"]))
+        print(f"Refs: {REFS} {'mounted' if result['refs']['mounted'] else 'not mounted'}")
+
+
+def envs(args, data):
+    records = {env: {**values, "path": str(prefix(env))} for env, values in data["environments"].items()}
+    if args.json:
+        output_json(records)
+    else:
+        for env, record in records.items():
+            print(f"{env:10} {record['role']:9} {record['path']}  {record['summary']}")
+
+
+def list_tools(args, data):
+    selected = []
+    for tool in data["cli_tools"]:
+        searchable = " ".join(tool[key] for key in ("name", "binary", "description")).casefold()
+        if (args.domain is None or tool["domain"] == args.domain) and (
+            args.env is None or tool["env"] == args.env
+        ) and args.filter.casefold() in searchable:
+            selected.append(tool)
+    if args.json:
+        output_json(selected)
+    else:
+        for tool in selected:
+            print(f"{tool['name']:27} {tool['env']:10} {tool['domain']:10} {tool['description']}")
+
+
+def wrapper_path(tool):
+    if tool["env"] != "bio" and tool["invocation_mode"] in {"direct", "wrapper"}:
+        return ROOT / "bin" / tool["name"]
+    return None
+
+
+def which(args, data):
+    tool = next((tool for tool in data["cli_tools"] if tool["name"] == args.tool), None)
+    if tool is None:
+        raise ValueError(f"Unknown tool: {args.tool}")
+    binary = prefix(tool["env"]) / "bin" / tool["binary"]
+    print(f"Environment: {tool['env']}\nWrapper: {wrapper_path(tool) or '—'}\n"
+          f"Binary: {binary}\nInvocation: {tool['invocation']}")
+
+
+def run(args, data):
+    if args.env not in data["environments"]:
+        raise ValueError(f"Environment is unavailable in the {data['tier']} tier: {args.env}")
+    command = args.argv[1:] if args.argv[:1] == ["--"] else args.argv
+    if not command:
+        raise ValueError("Provide a command after the environment name")
+    hook = ROOT / "activate" / f"{args.env}.sh"
+    if not hook.is_file():
+        raise ValueError(f"Missing activation hook: {hook}")
+    os.execvp("bash", ["bash", "-c", 'set -eo pipefail; source "$1"; shift; exec "$@"',
+                       "bioenv run", str(hook), *command])
+
+
+def simple_yaml(text):
+    """Read the reference manifest's nested mappings and inline lists without PyYAML."""
+    result = {}
+    parents = [(-1, result)]
+    for raw in text.splitlines():
+        line = raw.lstrip(" ")
+        if not line or line.startswith("#") or line in ("---", "..."):
+            continue
+        match = re.fullmatch(r"([\w.-]+):(?:\s+(.*))?", line)
+        if not match:
+            raise ValueError("Use JSON, nested mappings and inline lists, or install PyYAML for extended YAML")
+        key, value = match.groups()
+        indent = len(raw) - len(line)
+        while parents[-1][0] >= indent:
+            parents.pop()
+        current = parents[-1][1]
+        if not value or value.startswith("#"):
+            current[key] = {}
+            parents.append((indent, current[key]))
+        else:
+            try:
+                current[key] = json.loads(value)
+            except json.JSONDecodeError:
+                if value.startswith("[") and value.endswith("]"):
+                    current[key] = [item.strip().strip("\"'") for item in value[1:-1].split(",") if item.strip()]
+                elif value.startswith("'") and value.endswith("'"):
+                    current[key] = value[1:-1].replace("''", "'")
+                elif value.startswith('"'):
+                    current[key] = ast.literal_eval(value)
+                else:
+                    current[key] = re.split(r"\s+#", value, maxsplit=1)[0]
+    return result
+
+
+def read_refs_manifest(path):
+    text = path.read_text(encoding="utf-8")
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        try:
+            import yaml
+        except ImportError:
+            return simple_yaml(text)
+        try:
+            return yaml.safe_load(text)
+        except yaml.YAMLError as exc:
+            raise ValueError(f"Invalid reference manifest: {exc}") from exc
+
+
+def refs(args, _data):
+    status = refs_status()
+    if status["manifest"]:
+        status["data"] = read_refs_manifest(REFS / "MANIFEST.yaml")
+    elif status["available"]:
+        status["entries"] = sorted(path.name for path in REFS.iterdir())
+    if args.json:
+        output_json(status)
+    else:
+        print(f"{REFS} ({'mounted' if status['mounted'] else 'not mounted'})")
+        if status["manifest"]:
+            output_json(status["data"])
+        elif status["available"]:
+            print("\n".join(status["entries"]) or "Empty directory")
+        else:
+            print("Reference directory is unavailable")
+
+
+def doctor(_args, data):
+    checks = []
+    cache = Path(os.environ.get("XDG_CACHE_HOME", "/tmp/.cache"))
+    for directory in (Path(tempfile.gettempdir()), cache):
+        try:
+            with tempfile.TemporaryFile(dir=directory):
+                pass
+        except OSError as exc:
+            checks.append(("FAIL", f"Writable directory {directory}: {exc}"))
+        else:
+            checks.append(("PASS", f"Writable directory {directory}"))
+    status = refs_status()
+    checks.append(("PASS" if status["available"] and status["mounted"] else "WARN", f"Refs: {status}"))
+    for name in THREAD_VARS:
+        value = os.environ.get(name, "")
+        checks.append(("PASS" if value else "WARN", f"{name}={value or '(unset)'}"))
+
+    lock = ROOT / "pixi.lock"
+    digest = hashlib.sha256(lock.read_bytes()).hexdigest() if lock.is_file() else data["lock_sha256_full"]
+    consistent = digest == data["lock_sha256_full"] and digest[:12] == data["lock_sha256"]
+    checks.append(("PASS" if consistent else "FAIL", "tools.json schema, tool ownership and lock hash"))
+    bad = []
+    count = 0
+    for tool in data["cli_tools"]:
+        path = wrapper_path(tool)
+        if path:
+            count += 1
+            if not path.is_file() or not os.access(path, os.X_OK):
+                bad.append(tool["name"])
+    checks.append(("FAIL" if bad else "PASS", f"Executable wrappers ({count})" + (": " + ", ".join(bad) if bad else "")))
+    for state, detail in checks:
+        print(f"{state:4}  {detail}")
+    return int(any(state == "FAIL" for state, _ in checks))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    subparsers = parser.add_subparsers(dest="action", required=True)
+    for name, action in (("info", info), ("envs", envs), ("list", list_tools), ("refs", refs)):
+        subparser = subparsers.add_parser(name)
+        subparser.set_defaults(handler=action)
+        subparser.add_argument("--json", action="store_true")
+        if name == "list":
+            subparser.add_argument("filter", nargs="?", default="")
+            subparser.add_argument("--domain")
+            subparser.add_argument("--env")
+    subparser = subparsers.add_parser("which")
+    subparser.set_defaults(handler=which)
+    subparser.add_argument("tool")
+    subparser = subparsers.add_parser("run")
+    subparser.set_defaults(handler=run)
+    subparser.add_argument("env")
+    subparser.add_argument("argv", nargs=argparse.REMAINDER)
+    subparsers.add_parser("doctor").set_defaults(handler=doctor)
+    args = parser.parse_args()
+    try:
+        data = None if args.action == "refs" else load_manifest()
+        return args.handler(args, data) or 0
+    except (KeyError, TypeError, ValueError, OSError, SyntaxError) as exc:
+        parser.exit(1, f"bioenv: {exc}\n")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

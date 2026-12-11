@@ -1,0 +1,32 @@
+align     linux-64       pkgs= 174 dl= 0.69GB  htslib=1.24 samtools=1.24 star=2.7.11b openjdk=27.0.1.1 python=3.12.16 r-base=4.5.3
+align     linux-aarch64  pkgs= 174 dl= 0.64GB  htslib=1.24 samtools=1.24 star=2.7.11b openjdk=25.0.2 python=3.12.16 r-base=4.5.3
+asm       linux-64       pkgs= 268 dl= 0.95GB  blast=2.16.0 htslib=1.25 quast=5.3.0 samtools=1.25 numpy=2.3.5 openjdk=25.0.2 pandas=3.1.2 python=3.13.18
+asm       linux-aarch64  pkgs= 281 dl= 0.92GB  blast=2.16.0 htslib=1.25 quast=5.3.0 samtools=1.25 numpy=2.3.5 openjdk=25.0.2 pandas=3.1.2 python=3.13.18
+bio       linux-64       pkgs=1323 dl= 2.54GB  bioconductor-deseq2=1.50.2 htslib=1.25 pysam=0.24.1 samtools=1.25 bioconductor-clusterprofiler=4.18.4 numpy=2.5.5 pandas=3.1.2 python=3.12.16 pytorch=2.12.0 r-base=4.5.3 r-seurat=5.5.1 rdkit=2026.09.3 anndata=0.13.5 scanpy=1.12.5
+bio       linux-aarch64  pkgs=1310 dl= 2.49GB  bioconductor-deseq2=1.50.2 htslib=1.23.1 pysam=0.24.1 samtools=1.23.1 bioconductor-clusterprofiler=4.18.4 numpy=2.5.5 pandas=3.1.2 python=3.12.16 pytorch=2.12.0 r-base=4.5.3 r-seurat=5.5.1 rdkit=2026.09.3 anndata=0.13.5 scanpy=1.12.5
+dl        linux-64       pkgs= 230 dl= 0.53GB  numpy=2.5.5 pandas=3.1.2 python=3.12.16 pytorch=2.15.0 anndata=0.13.5 scanpy=1.12.5
+dl        linux-aarch64  pkgs= 231 dl= 0.38GB  numpy=2.5.5 pandas=3.1.2 python=3.12.16 pytorch=2.15.0 anndata=0.13.5 scanpy=1.12.5
+epi       linux-64       pkgs= 175 dl= 0.32GB  htslib=1.25 macs3=3.1.0 pysam=0.24.1 samtools=1.25 numpy=2.5.5 pandas=3.1.2 python=3.12.16 anndata=0.13.5
+epi       linux-aarch64  pkgs= 173 dl= 0.28GB  htslib=1.25 macs3=3.1.0 pysam=0.24.1 samtools=1.25 numpy=2.5.5 pandas=3.1.2 python=3.12.16 anndata=0.13.5
+fetch     linux-64       pkgs=  66 dl= 0.10GB  
+fetch     linux-aarch64  pkgs=  67 dl= 0.13GB  
+gatk      linux-64       pkgs= 102 dl= 0.94GB  htslib=1.24 samtools=1.24 gatk4=4.6.2.0 openjdk=17.0.21.1 python=3.10.22 r-base=4.6.2
+gatk      linux-aarch64  pkgs=  77 dl= 0.66GB  htslib=1.25 samtools=1.25 gatk4=4.6.2.0 openjdk=17.0.21.1 python=3.10.22
+hic       linux-64       pkgs= 272 dl= 0.29GB  htslib=1.24 pysam=0.23.3 samtools=1.24 numpy=1.26.4 pandas=2.3.3 python=3.11.18
+hic       linux-aarch64  pkgs= 268 dl= 0.29GB  htslib=1.24 pysam=0.23.3 samtools=1.24 numpy=1.26.4 pandas=2.3.3 python=3.11.18
+longread  linux-64       pkgs= 130 dl= 0.22GB  htslib=1.25 pysam=0.24.1 samtools=1.25 numpy=2.5.5 pandas=3.1.2 python=3.12.16
+longread  linux-aarch64  pkgs= 128 dl= 0.19GB  htslib=1.25 pysam=0.24.1 samtools=1.25 numpy=2.5.5 pandas=3.1.2 python=3.12.16
+meta      linux-64       pkgs= 558 dl= 1.12GB  blast=2.17.0 htslib=1.24 pysam=0.24.0 samtools=1.24 numpy=2.5.5 pandas=3.1.2 python=3.12.16 r-base=4.5.3
+meta      linux-aarch64  pkgs= 564 dl= 1.08GB  blast=2.16.0 htslib=1.25 pysam=0.24.1 samtools=1.25 numpy=2.5.5 pandas=3.1.2 python=3.12.16 r-base=4.5.3
+qc        linux-64       pkgs= 173 dl= 0.47GB  pysam=0.24.1 numpy=2.5.5 openjdk=27.0.1.1 pandas=3.1.2 python=3.12.16
+qc        linux-aarch64  pkgs= 191 dl= 0.50GB  pysam=0.24.1 numpy=2.5.5 openjdk=27.0.1.1 pandas=3.1.2 python=3.12.16
+r-legacy  linux-64       pkgs= 529 dl= 0.78GB  bioconductor-deseq2=1.42.0 bioconductor-clusterprofiler=4.10.0 numpy=2.5.5 python=3.13.16 r-base=4.3.3 r-seurat=4.4.0
+r-legacy  linux-aarch64  pkgs= 529 dl= 0.76GB  bioconductor-deseq2=1.42.0 bioconductor-clusterprofiler=4.10.0 numpy=2.5.5 python=3.13.16 r-base=4.3.3 r-seurat=4.4.0
+rnaquant  linux-64       pkgs= 287 dl= 0.45GB  htslib=1.24 salmon=2.13.0 samtools=1.24 python=3.12.16 r-base=4.4.3
+rnaquant  linux-aarch64  pkgs= 286 dl= 0.43GB  htslib=1.22.1 salmon=2.13.0 samtools=1.22.1 python=3.12.15 r-base=4.4.2
+seq       linux-64       pkgs= 173 dl= 0.51GB  blast=2.17.0 htslib=1.25 numpy=2.5.5 python=3.12.16
+seq       linux-aarch64  pkgs= 174 dl= 0.51GB  blast=2.16.0 htslib=1.25 numpy=2.5.5 python=3.12.16
+variant   linux-64       pkgs= 167 dl= 0.64GB  htslib=1.24 pysam=0.24.0 samtools=1.24 cnvkit=0.9.13 snpeff=5.4.0c numpy=1.26.4 openjdk=21.0.13.1 pandas=2.3.3 python=3.10.22 r-base=4.5.3
+variant   linux-aarch64  pkgs= 177 dl= 0.63GB  htslib=1.21 pysam=0.23.3 samtools=1.21 cnvkit=0.9.13 snpeff=5.4.0c numpy=1.26.4 openjdk=21.0.8 pandas=2.3.3 python=3.10.22 r-base=4.4.2
+wf        linux-64       pkgs= 173 dl= 0.38GB  numpy=2.5.5 openjdk=21.0.13.1 pandas=2.3.3 python=3.12.16
+wf        linux-aarch64  pkgs= 170 dl= 0.37GB  numpy=2.5.5 openjdk=21.0.13.1 pandas=2.3.3 python=3.12.16

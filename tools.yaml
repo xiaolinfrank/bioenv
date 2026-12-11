@@ -1,0 +1,204 @@
+schema_version: 1
+tiers:
+  core: [bio, qc, align, rnaquant, fetch, wf]
+  full: [bio, qc, align, rnaquant, fetch, wf, r-legacy, variant, epi, seq, asm, longread, gatk, meta, hic]
+  dl: [bio, qc, align, rnaquant, fetch, wf, r-legacy, variant, epi, seq, asm, longread, gatk, meta, hic, dl]
+
+environments:
+  bio: {tier: core, role: analysis, summary: '主分析环境，Python 3.12、R 4.5、Bioconductor 3.22 与组学、统计、化学信息学库'}
+  qc: {tier: core, role: tools, summary: '测序读段质控、剪切与 UMI 处理'}
+  align: {tier: core, role: tools, summary: '短读段和长读段比对、比对文件质控'}
+  rnaquant: {tier: core, role: tools, summary: 'RNA 定量、转录本组装与注释格式转换'}
+  fetch: {tier: core, role: tools, summary: 'NCBI 公共数据查询与下载'}
+  wf: {tier: core, role: workflow, summary: 'Nextflow 与 Snakemake 本地工作流执行'}
+  r-legacy: {tier: full, role: legacy, summary: 'R 4.3、Bioconductor 3.18 与 Seurat 4 兼容环境'}
+  variant: {tier: full, role: tools, summary: '变异检测、注释与群体遗传，Java 21'}
+  epi: {tier: full, role: tools, summary: 'ChIP、ATAC、DNA 甲基化与基因组信号处理'}
+  seq: {tier: full, role: tools, summary: '序列同源搜索、多序列比对与系统发育'}
+  asm: {tier: full, role: tools, summary: '基因组组装及质量评估'}
+  longread: {tier: full, role: tools, summary: '长读段质控与结构变异分析'}
+  gatk: {tier: full, role: tools, summary: 'GATK 与 Picard，Java 17'}
+  meta: {tier: full, role: tools, summary: '宏基因组物种分类与功能注释'}
+  hic: {tier: full, role: tools, summary: 'Hi-C 读对处理与接触矩阵构建'}
+  dl: {tier: dl, role: dl, summary: 'CPU 深度学习环境，包含 PyTorch、scvi-tools、Cellpose 与 ESM'}
+
+# package 对应 Pixi 依赖名。name 是目录中的唯一命令名。
+# 对共用工具，使用 bioenv run <env> 可调用指定环境内的版本。
+cli_tools:
+  - {name: python, env: bio, domain: general, version_cmd: 'python --version', description: '运行 Python 分析脚本', example: 'python analysis.py'}
+  - {name: R, env: bio, package: r-base, domain: general, version_cmd: 'R --version', description: '启动主环境的 R', example: 'R --vanilla'}
+  - {name: Rscript, env: bio, package: r-base, domain: general, version_cmd: 'Rscript --version', description: '运行 R 脚本', example: 'Rscript analysis.R'}
+  - {name: Rscript-legacy, binary: Rscript, wrap: false, env: r-legacy, package: r-base, domain: general, version_cmd: 'Rscript --version', description: '使用旧版 R 与 Seurat 4 运行脚本', example: 'bioenv run r-legacy Rscript analysis.R'}
+  - {name: R-legacy, binary: R, wrap: false, env: r-legacy, package: r-base, domain: general, version_cmd: 'R --version', description: '启动兼容环境的 R', example: 'bioenv run r-legacy R --vanilla'}
+  - {name: jupyter, env: bio, package: jupyterlab, domain: general, version_cmd: 'jupyter --version', description: '启动 JupyterLab 或查询内核', example: 'jupyter kernelspec list'}
+  - {name: pip, env: bio, domain: general, version_cmd: 'pip --version', description: '管理 Python 包', example: 'pip list'}
+  - {name: uv, env: bio, domain: general, version_cmd: 'uv --version', description: '管理 Python 包与虚拟环境', example: 'uv pip list --python python'}
+  - {name: papermill, env: bio, domain: general, version_cmd: 'papermill --version', description: '参数化执行 Jupyter Notebook', example: 'papermill in.ipynb out.ipynb'}
+  - {name: pandoc, env: bio, domain: general, version_cmd: 'pandoc --version', description: '转换文档格式', example: 'pandoc report.md -o report.html'}
+  - {name: weasyprint, env: bio, domain: general, version_cmd: 'weasyprint --version', description: '将 HTML 渲染为 PDF', example: 'weasyprint report.html report.pdf'}
+  - {name: samtools, env: bio, domain: align, version_cmd: 'samtools --version', description: '查看、排序和索引 SAM/BAM/CRAM', example: 'samtools flagstat reads.bam'}
+  - {name: bcftools, env: bio, domain: variant, version_cmd: 'bcftools --version', description: '查看和处理 VCF/BCF', example: 'bcftools stats calls.vcf.gz'}
+  - {name: bedtools, env: bio, domain: general, version_cmd: 'bedtools --version', description: '计算基因组区间交集与覆盖度', example: 'bedtools intersect -a a.bed -b b.bed'}
+  - {name: seqkit, env: bio, domain: general, version_cmd: 'seqkit version', description: '统计、筛选和转换 FASTA/FASTQ', example: 'seqkit stats reads.fq.gz'}
+  - {name: jq, env: bio, domain: general, version_cmd: 'jq --version', description: '筛选和转换 JSON', example: 'jq . report.json'}
+  - {name: csvtk, env: bio, domain: general, version_cmd: 'csvtk version', description: '处理 CSV 和 TSV 数据', example: 'csvtk headers table.csv'}
+  - {name: pigz, env: bio, domain: general, version_cmd: 'pigz --version', description: '并行 gzip 压缩', example: 'pigz -k reads.fq'}
+  - {name: zstd, env: bio, domain: general, version_cmd: 'zstd --version', description: 'Zstandard 压缩与解压', example: 'zstd -k table.tsv'}
+  - {name: parallel, env: bio, domain: general, version_cmd: 'parallel --version', description: '并行执行批处理命令', example: 'parallel wc -l ::: *.tsv'}
+  - {name: git, env: bio, domain: general, version_cmd: 'git --version', description: '版本管理', example: 'git status --short'}
+  - {name: git-lfs, env: bio, domain: general, version_cmd: 'git-lfs version', description: '查看 Git LFS 管理的大文件', example: 'git lfs ls-files'}
+  - {name: curl, env: bio, domain: general, version_cmd: 'curl --version', description: '传输 HTTP 等协议的数据', example: 'curl -I https://example.org'}
+  - {name: wget, env: bio, domain: general, version_cmd: 'wget --version', description: '下载远程文件', example: 'wget -O page.html https://example.org'}
+  - {name: make, env: bio, domain: general, version_cmd: 'make --version', description: '按 Makefile 执行任务', example: 'make -n'}
+  - {name: cmake, env: bio, domain: general, version_cmd: 'cmake --version', description: '配置与构建 C/C++ 工程', example: 'cmake -S . -B build'}
+  - {name: pkg-config, env: bio, domain: general, version_cmd: 'pkg-config --version', description: '查询编译和链接参数', example: 'pkg-config --list-all'}
+  - {name: fastqc, env: qc, domain: qc, version_cmd: 'fastqc --version', description: '生成测序读段质控报告', example: 'fastqc reads.fq.gz'}
+  - {name: multiqc, env: qc, domain: qc, version_cmd: 'multiqc --version', description: '汇总多样本质控报告', example: 'multiqc results/'}
+  - {name: fastp, env: qc, domain: qc, version_cmd: 'fastp --version', description: '剪切接头并过滤低质量读段', example: 'fastp -i reads.fq.gz -o clean.fq.gz'}
+  - {name: cutadapt, env: qc, domain: qc, version_cmd: 'cutadapt --version', description: '按接头序列剪切读段', example: 'cutadapt -a AGATCGGA -o clean.fq reads.fq'}
+  - {name: trim_galore, env: qc, package: trim-galore, domain: qc, version_cmd: 'trim_galore --version', description: '执行接头剪切和质量修剪', example: 'trim_galore reads.fq.gz'}
+  - {name: trimmomatic, env: qc, domain: qc, version_cmd: 'trimmomatic -version', description: '剪切 Illumina 读段', example: 'trimmomatic SE reads.fq clean.fq MINLEN:30'}
+  - {name: seqtk, env: qc, domain: qc, version_cmd: 'seqtk', ok_codes: [0, 1], description: '抽样和转换 FASTA/FASTQ', example: 'seqtk sample reads.fq 1000'}
+  - {name: umi_tools, env: qc, domain: qc, version_cmd: 'umi_tools --version', description: '提取 UMI 并处理重复读段', example: 'umi_tools extract --help'}
+  - {name: bwa, env: align, domain: align, version_cmd: 'bwa', ok_codes: [0, 1], description: '使用 BWA 进行 DNA 读段比对', example: 'bwa mem ref.fa reads.fq'}
+  - {name: bwa-mem2, env: align, domain: align, version_cmd: 'bwa-mem2 version', description: '使用 BWA-MEM2 加速短读段比对', example: 'bwa-mem2 mem ref.fa reads.fq'}
+  - {name: bowtie2, env: align, domain: align, version_cmd: 'bowtie2 --version', description: '将短读段比对到参考序列', example: 'bowtie2 -x ref -U reads.fq -S reads.sam'}
+  - {name: hisat2, env: align, domain: align, version_cmd: 'hisat2 --version', description: '执行支持剪接的 RNA-seq 比对', example: 'hisat2 -x ref -U reads.fq -S reads.sam'}
+  - {name: STAR, env: align, package: star, domain: align, version_cmd: 'STAR --version', description: '执行 RNA-seq 剪接比对', example: 'STAR --genomeDir star_index --readFilesIn reads.fq'}
+  - {name: minimap2, env: align, domain: align, version_cmd: 'minimap2 --version', description: '比对长读段或组装序列', example: 'minimap2 -ax map-ont ref.fa reads.fq'}
+  - {name: sambamba, env: align, domain: align, version_cmd: 'sambamba --version', description: '并行处理 BAM 文件', example: 'sambamba sort reads.bam'}
+  - {name: mosdepth, env: align, domain: align, version_cmd: 'mosdepth --version', description: '计算比对覆盖深度', example: 'mosdepth sample reads.bam'}
+  - {name: picard, env: align, domain: align, version_cmd: 'picard MarkDuplicates --version', description: '标记重复读段并处理比对文件', example: 'picard MarkDuplicates I=in.bam O=out.bam M=dup.txt'}
+  - {name: qualimap, env: align, domain: align, version_cmd: 'qualimap --help', ok_codes: [0, 1, 255], description: '生成比对质量报告', example: 'qualimap bamqc -bam reads.bam'}
+  - {name: salmon, env: rnaquant, domain: rnaquant, version_cmd: 'salmon --version', description: '估算转录本丰度', example: 'salmon quant -i index -l A -r reads.fq -o quant'}
+  - {name: kallisto, env: rnaquant, domain: rnaquant, version_cmd: 'kallisto version', description: '以伪比对进行转录本定量', example: 'kallisto quant -i index -o quant reads_1.fq reads_2.fq'}
+  - {name: featureCounts, env: rnaquant, package: subread, domain: rnaquant, version_cmd: 'featureCounts -v', description: '按基因注释汇总读段计数', example: 'featureCounts -a genes.gtf -o counts.tsv reads.bam'}
+  - {name: rsem-calculate-expression, env: rnaquant, package: rsem, domain: rnaquant, version_cmd: 'rsem-calculate-expression --version', description: '用 RSEM 估算基因与转录本表达', example: 'rsem-calculate-expression reads.fq ref sample'}
+  - {name: stringtie, env: rnaquant, domain: rnaquant, version_cmd: 'stringtie --version', description: '组装及定量转录本', example: 'stringtie reads.bam -G genes.gtf -o out.gtf'}
+  - {name: gffread, env: rnaquant, domain: rnaquant, version_cmd: 'gffread --version', description: '转换 GFF/GTF 并提取转录本序列', example: 'gffread genes.gff -T -o genes.gtf'}
+  - {name: agat_convert_sp_gxf2gxf.pl, env: rnaquant, package: agat, domain: rnaquant, version_cmd: 'agat_convert_sp_gxf2gxf.pl --help', description: '规范化和转换 GFF/GTF 注释', example: 'agat_convert_sp_gxf2gxf.pl -g genes.gff -o normalized.gff'}
+  - {name: fasterq-dump, env: fetch, package: sra-tools, domain: fetch, version_cmd: 'fasterq-dump --version', description: '将本地 SRA 数据转为 FASTQ', example: 'fasterq-dump sample.sra --outdir reads'}
+  - {name: prefetch, env: fetch, package: sra-tools, domain: fetch, version_cmd: 'prefetch --version', description: '下载 SRA 数据至本地', example: 'prefetch --help'}
+  - {name: esearch, env: fetch, package: entrez-direct, domain: fetch, version_cmd: 'esearch -help', ok_codes: [0, 1], description: '用 Entrez 查询公共数据库', example: 'esearch -db pubmed -query RNA-seq'}
+  - {name: efetch, env: fetch, package: entrez-direct, domain: fetch, version_cmd: 'efetch -help', ok_codes: [0, 1], description: '从 Entrez 获取匹配的记录', example: 'efetch -db nuccore -id NC_000001.11 -format gb'}
+  - {name: datasets, env: fetch, package: ncbi-datasets-cli, domain: fetch, version_cmd: 'datasets version', description: '通过 NCBI Datasets 查询和获取数据', example: 'datasets summary genome taxon human'}
+  - {name: dataformat, env: fetch, package: ncbi-datasets-cli, domain: fetch, version_cmd: 'dataformat version', description: '将 NCBI Datasets 元数据转换为表格', example: 'dataformat tsv genome --help'}
+  - {name: nextflow, env: wf, domain: workflow, version_cmd: 'nextflow -version', description: '运行 Nextflow 工作流', example: 'nextflow run main.nf'}
+  - {name: snakemake, env: wf, domain: workflow, version_cmd: 'snakemake --version', description: '运行规则驱动的分析工作流', example: 'snakemake --cores 4'}
+  - {name: freebayes, env: variant, domain: variant, version_cmd: 'freebayes --version', description: '从比对文件检测小变异', example: 'freebayes -f ref.fa reads.bam'}
+  - {name: vcftools, env: variant, domain: variant, version_cmd: 'vcftools --version', description: '过滤与统计 VCF 数据', example: 'vcftools --gzvcf calls.vcf.gz --freq'}
+  - {name: snpEff, env: variant, package: snpeff, domain: variant, version_cmd: 'snpEff -version', description: '用本地数据库注释变异效应', example: 'snpEff -nodownload GRCh38.105 calls.vcf'}
+  - {name: plink, env: variant, domain: variant, version_cmd: 'plink --version', description: '处理群体基因型并进行关联分析', example: 'plink --bfile cohort --freq'}
+  - {name: plink2, env: variant, domain: variant, version_cmd: 'plink2 --version', description: '处理 PLINK 2 基因型数据', example: 'plink2 --pfile cohort --freq'}
+  - {name: delly, env: variant, domain: variant, version_cmd: 'delly --version', description: '从比对文件识别结构变异', example: 'delly call -g ref.fa -o calls.bcf reads.bam'}
+  - {name: cnvkit.py, env: variant, package: cnvkit, domain: variant, version_cmd: 'cnvkit.py version', description: '估计测序样本的拷贝数变化', example: 'cnvkit.py batch --help'}
+  - {name: macs3, env: epi, domain: epi, version_cmd: 'macs3 --version', description: '检测 ChIP/ATAC 等数据中的富集峰', example: 'macs3 callpeak -t chip.bam -f BAM -n sample'}
+  - {name: findMotifsGenome.pl, env: epi, package: homer, domain: epi, version_cmd: 'findMotifsGenome.pl', ok_codes: [0, 1, 255], description: '用本地参考基因组分析区间的基序富集', example: 'findMotifsGenome.pl peaks.bed ref.fa motifs/'}
+  - {name: annotatePeaks.pl, env: epi, package: homer, domain: epi, version_cmd: 'annotatePeaks.pl', ok_codes: [0, 1, 255], description: '为富集峰添加基因组注释', example: 'annotatePeaks.pl peaks.bed hg38'}
+  - {name: bamCoverage, env: epi, package: deeptools, domain: epi, version_cmd: 'bamCoverage --version', description: '将 BAM 转为归一化覆盖轨道', example: 'bamCoverage -b reads.bam -o signal.bw'}
+  - {name: computeMatrix, env: epi, package: deeptools, domain: epi, version_cmd: 'computeMatrix --version', description: '计算指定区域的信号矩阵', example: 'computeMatrix reference-point -S signal.bw -R peaks.bed -b 1000 -a 1000 -o matrix.gz'}
+  - {name: plotHeatmap, env: epi, package: deeptools, domain: epi, version_cmd: 'plotHeatmap --version', description: '绘制信号矩阵热图', example: 'plotHeatmap -m matrix.gz -out heatmap.png'}
+  - {name: chromap, env: epi, domain: epi, version_cmd: 'chromap --version', description: '对染色质测序读段执行比对', example: 'chromap --preset atac -r ref.fa -x index -1 r1.fq -2 r2.fq -o out.bed'}
+  - {name: bismark, env: epi, domain: epi, version_cmd: 'bismark --version', description: '比对亚硫酸氢盐测序读段', example: 'bismark genome/ reads.fq'}
+  - {name: bedGraphToBigWig, env: epi, package: ucsc-bedgraphtobigwig, domain: epi, version_cmd: 'bedGraphToBigWig', ok_codes: [0, 1, 255], description: '将 bedGraph 转为 bigWig', example: 'bedGraphToBigWig signal.bedGraph chrom.sizes signal.bw'}
+  - {name: bigWigToBedGraph, env: epi, package: ucsc-bigwigtobedgraph, domain: epi, version_cmd: 'bigWigToBedGraph', ok_codes: [0, 1, 255], description: '将 bigWig 转为 bedGraph', example: 'bigWigToBedGraph signal.bw signal.bedGraph'}
+  - {name: bedToBigBed, env: epi, package: ucsc-bedtobigbed, domain: epi, version_cmd: 'bedToBigBed', ok_codes: [0, 1, 255], description: '将 BED 转为 bigBed', example: 'bedToBigBed peaks.bed chrom.sizes peaks.bb'}
+  - {name: liftOver, env: epi, package: ucsc-liftover, domain: epi, version_cmd: 'liftOver', ok_codes: [0, 1, 255], description: '使用 chain 文件转换基因组坐标', example: 'liftOver in.bed ref.chain.gz out.bed unmapped.bed'}
+  - {name: blastn, env: seq, package: blast, domain: seq, version_cmd: 'blastn -version', description: '查询核酸序列同源性', example: 'blastn -query query.fa -db nucl -outfmt 6'}
+  - {name: blastp, env: seq, package: blast, domain: seq, version_cmd: 'blastp -version', description: '查询蛋白质序列同源性', example: 'blastp -query proteins.fa -db prot -outfmt 6'}
+  - {name: makeblastdb, env: seq, package: blast, domain: seq, version_cmd: 'makeblastdb -version', description: '从 FASTA 建立本地 BLAST 数据库', example: 'makeblastdb -in ref.fa -dbtype nucl'}
+  - {name: diamond, env: seq, domain: seq, version_cmd: 'diamond version', description: '快速搜索蛋白质序列库', example: 'diamond blastp -d prot -q query.fa -o hits.tsv'}
+  - {name: mmseqs, env: seq, package: mmseqs2, domain: seq, version_cmd: 'mmseqs version', description: '搜索与聚类大规模序列', example: 'mmseqs easy-cluster proteins.fa clusters tmp'}
+  - {name: hmmsearch, env: seq, package: hmmer, domain: seq, version_cmd: 'hmmsearch -h', description: '用 profile HMM 搜索蛋白序列', example: 'hmmsearch model.hmm proteins.fa'}
+  - {name: mafft, env: seq, domain: seq, version_cmd: 'mafft --version', description: '执行多序列比对', example: 'mafft --auto sequences.fa'}
+  - {name: muscle, env: seq, domain: seq, version_cmd: 'muscle -version', description: '执行 MUSCLE 多序列比对', example: 'muscle -align sequences.fa -output aligned.fa'}
+  - {name: clustalo, env: seq, domain: seq, version_cmd: 'clustalo --version', description: '执行 Clustal Omega 多序列比对', example: 'clustalo -i sequences.fa -o aligned.fa'}
+  - {name: trimal, env: seq, domain: seq, version_cmd: 'trimal --version', description: '修剪多序列比对中的低质量列', example: 'trimal -in aligned.fa -out trimmed.fa -automated1'}
+  - {name: clipkit, env: seq, domain: seq, version_cmd: 'clipkit --version', description: '保留适于系统发育分析的比对位点', example: 'clipkit aligned.fa -o trimmed.fa'}
+  - {name: phykit, env: seq, domain: seq, version_cmd: 'phykit --help', description: '统计和处理比对与系统发育树', example: 'phykit aln_len aligned.fa'}
+  - {name: iqtree2, env: seq, package: iqtree, binary_candidates: [iqtree3, iqtree2, iqtree], domain: seq, version_cmd: 'iqtree2 --version', description: '推断最大似然系统发育树，优先使用 IQ-TREE 3', example: 'iqtree2 -s aligned.fa -m MFP'}
+  - {name: FastTree, env: seq, package: fasttree, domain: seq, version_cmd: 'FastTree -expert', ok_codes: [0, 1], description: '快速估算系统发育树', example: 'FastTree -nt aligned.fa'}
+  - {name: raxml-ng, env: seq, domain: seq, version_cmd: 'raxml-ng --version', description: '用最大似然法推断系统发育树', example: 'raxml-ng --msa aligned.fa --model GTR+G'}
+  - {name: cd-hit, env: seq, domain: seq, version_cmd: 'cd-hit -h', ok_codes: [0, 1], description: '对蛋白序列聚类去冗余', example: 'cd-hit -i proteins.fa -o clustered.fa -c 0.9'}
+  - {name: vsearch, env: seq, domain: seq, version_cmd: 'vsearch --version', description: '聚类、去冗余和搜索核酸序列', example: 'vsearch --derep_fulllength in.fa --output unique.fa'}
+  - {name: prodigal, env: seq, domain: seq, version_cmd: 'prodigal -v', description: '预测原核基因组中的编码区域', example: 'prodigal -i assembly.fa -a proteins.fa -f gff -o genes.gff'}
+  - {name: RNAfold, env: seq, package: viennarna, domain: seq, version_cmd: 'RNAfold --version', description: '预测 RNA 二级结构', example: 'RNAfold --noPS < rna.fa'}
+  - {name: spades.py, env: asm, package: spades, domain: asm, version_cmd: 'spades.py --version', description: '组装短读段测序数据', example: 'spades.py -1 r1.fq -2 r2.fq -o assembly'}
+  - {name: megahit, env: asm, domain: asm, version_cmd: 'megahit --version', description: '组装宏基因组短读段', example: 'megahit -1 r1.fq -2 r2.fq -o assembly'}
+  - {name: flye, env: asm, domain: asm, version_cmd: 'flye --version', description: '组装长读段基因组', example: 'flye --nano-hq reads.fq -o assembly'}
+  - {name: quast.py, env: asm, package: quast, domain: asm, version_cmd: 'quast.py --version', description: '评估基因组组装质量', example: 'quast.py contigs.fa -o quast'}
+  - {name: busco, env: asm, domain: asm, version_cmd: 'busco --version', description: '以保守基因集评估组装完整性', example: 'busco --offline -i contigs.fa -o report -m genome -l /refs/db/busco/lineage'}
+  - {name: NanoPlot, env: longread, package: nanoplot, domain: longread, version_cmd: 'NanoPlot --version', description: '统计并绘制长读段长度和质量分布', example: 'NanoPlot --fastq reads.fq -o nanoplot'}
+  - {name: sniffles, env: longread, domain: longread, version_cmd: 'sniffles --version', description: '从长读段比对中检测结构变异', example: 'sniffles --input reads.bam --vcf calls.vcf'}
+  - {name: gatk, env: gatk, package: gatk4, domain: gatk, version_cmd: 'gatk --version', description: '执行 GATK 变异分析', example: 'gatk HaplotypeCaller -R ref.fa -I reads.bam -O calls.vcf.gz'}
+  - {name: picard-gatk, binary: picard, env: gatk, package: picard, domain: gatk, version_cmd: 'picard-gatk MarkDuplicates --version', description: '在 GATK 的 Java 17 环境中运行 Picard', example: 'picard-gatk MarkDuplicates I=in.bam O=out.bam M=dup.txt'}
+  - {name: kraken2, env: meta, domain: meta, version_cmd: 'kraken2 --version', description: '按本地数据库对读段进行分类', example: 'kraken2 --db /refs/db/kraken2/standard --report report.tsv reads.fq'}
+  - {name: bracken, env: meta, domain: meta, version_cmd: 'bracken -v', description: '从 Kraken2 结果估算物种丰度', example: 'bracken -d /refs/db/kraken2/standard -i report.tsv -o abundance.tsv'}
+  - {name: metaphlan, env: meta, domain: meta, version_cmd: 'metaphlan --version', description: '按标记基因估计群落组成', example: 'metaphlan --help'}
+  - {name: humann, env: meta, domain: meta, version_cmd: 'humann --version', description: '对宏基因组做功能和通路定量', example: 'humann --input reads.fq --output pathways'}
+  - {name: pairtools, env: hic, domain: hic, version_cmd: 'pairtools --version', description: '解析和处理 Hi-C 读对', example: 'pairtools parse -c chrom.sizes reads.sam'}
+  - {name: cooler, env: hic, domain: hic, version_cmd: 'cooler --version', description: '存储与处理稀疏接触矩阵', example: 'cooler info contacts.cool'}
+  - {name: hicBuildMatrix, env: hic, package: hicexplorer, domain: hic, version_cmd: 'hicBuildMatrix --version', description: '从成对比对文件构建 Hi-C 矩阵', example: 'hicBuildMatrix --help'}
+  - {name: cellpose, env: dl, domain: dl, version_cmd: 'cellpose --help', description: '使用本地模型对显微图像做细胞分割', example: 'cellpose --help'}
+  - {name: torchrun, env: dl, package: pytorch, domain: dl, version_cmd: 'torchrun --help', description: '启动 PyTorch 分布式任务', example: 'torchrun --standalone --nproc-per-node=2 train.py'}
+  # 共用命令的环境专用版本，用显式 bioenv run 调用。
+  - {name: seqkit-qc, binary: seqkit, wrap: false, env: qc, package: seqkit, domain: qc, version_cmd: 'seqkit version', description: '使用质控环境的 SeqKit', example: 'bioenv run qc seqkit stats reads.fq.gz'}
+  - {name: samtools-align, binary: samtools, wrap: false, env: align, package: samtools, domain: align, version_cmd: 'samtools --version', description: '使用比对环境的 samtools', example: 'bioenv run align samtools flagstat reads.bam'}
+  - {name: bedtools-align, binary: bedtools, wrap: false, env: align, package: bedtools, domain: align, version_cmd: 'bedtools --version', description: '使用比对环境的 BEDTools', example: 'bioenv run align bedtools intersect -a a.bed -b b.bed'}
+  - {name: samtools-rnaquant, binary: samtools, wrap: false, env: rnaquant, package: samtools, domain: rnaquant, version_cmd: 'samtools --version', description: '使用 RNA 定量环境的 samtools', example: 'bioenv run rnaquant samtools flagstat reads.bam'}
+  - {name: samtools-variant, binary: samtools, wrap: false, env: variant, package: samtools, domain: variant, version_cmd: 'samtools --version', description: '使用变异分析环境的 samtools', example: 'bioenv run variant samtools flagstat reads.bam'}
+  - {name: bcftools-variant, binary: bcftools, wrap: false, env: variant, package: bcftools, domain: variant, version_cmd: 'bcftools --version', description: '使用变异分析环境的 bcftools', example: 'bioenv run variant bcftools stats calls.vcf.gz'}
+  - {name: bowtie2-epi, binary: bowtie2, wrap: false, env: epi, package: bowtie2, domain: epi, version_cmd: 'bowtie2 --version', description: '使用表观组环境的 Bowtie 2', example: 'bioenv run epi bowtie2 --version'}
+  - {name: samtools-epi, binary: samtools, wrap: false, env: epi, package: samtools, domain: epi, version_cmd: 'samtools --version', description: '使用表观组环境的 samtools', example: 'bioenv run epi samtools flagstat reads.bam'}
+  - {name: minimap2-longread, binary: minimap2, wrap: false, env: longread, package: minimap2, domain: longread, version_cmd: 'minimap2 --version', description: '使用长读段环境的 minimap2', example: 'bioenv run longread minimap2 -ax map-ont ref.fa reads.fq'}
+  - {name: samtools-longread, binary: samtools, wrap: false, env: longread, package: samtools, domain: longread, version_cmd: 'samtools --version', description: '使用长读段环境的 samtools', example: 'bioenv run longread samtools flagstat reads.bam'}
+  - {name: samtools-gatk, binary: samtools, wrap: false, env: gatk, package: samtools, domain: gatk, version_cmd: 'samtools --version', description: '使用 GATK 环境的 samtools', example: 'bioenv run gatk samtools flagstat reads.bam'}
+  - {name: chromap-hic, binary: chromap, wrap: false, env: hic, package: chromap, domain: hic, version_cmd: 'chromap --version', description: '使用 Hi-C 环境的 Chromap', example: 'bioenv run hic chromap --version'}
+  - {name: samtools-hic, binary: samtools, wrap: false, env: hic, package: samtools, domain: hic, version_cmd: 'samtools --version', description: '使用 Hi-C 环境的 samtools', example: 'bioenv run hic samtools flagstat reads.bam'}
+
+# import/library 名 -> Pixi 包名（大小写与命名空间按实际调用填写）。
+python_packages:
+  bio:
+    numpy: numpy
+    pandas: pandas
+    scipy: scipy
+    sklearn: scikit-learn
+    matplotlib: matplotlib
+    scanpy: scanpy
+    anndata: anndata
+    leidenalg: leidenalg
+    Bio: biopython
+    pysam: pysam
+    cyvcf2: cyvcf2
+    rdkit: rdkit
+    openmm: openmm
+    rpy2.robjects: rpy2
+  dl:
+    torch: pytorch
+    scvi: scvi-tools
+    scanpy: scanpy
+    transformers: transformers
+    cellpose: cellpose
+    esm: fair-esm
+r_packages:
+  bio:
+    BiocManager: r-biocmanager
+    DESeq2: bioconductor-deseq2
+    edgeR: bioconductor-edger
+    limma: bioconductor-limma
+    Seurat: r-seurat
+    Matrix: r-matrix
+    irlba: r-irlba
+    ggplot2: r-ggplot2
+    fgsea: bioconductor-fgsea
+    GenomicRanges: bioconductor-genomicranges
+    SingleCellExperiment: bioconductor-singlecellexperiment
+    clusterProfiler: bioconductor-clusterprofiler
+  r-legacy:
+    BiocManager: r-biocmanager
+    Seurat: r-seurat
+    Matrix: r-matrix
+    irlba: r-irlba
+    DESeq2: bioconductor-deseq2
+    fgsea: bioconductor-fgsea
+    ggplot2: r-ggplot2

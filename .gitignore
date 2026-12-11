@@ -1,0 +1,13 @@
+.DS_Store
+.pixi/
+__pycache__/
+*.pyc
+.pytest_cache/
+dist/
+build/
+*.tar
+*.tar.gz
+workspace/
+refs/
+.env
+.bioenv/

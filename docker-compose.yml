@@ -1,0 +1,28 @@
+name: bioenv
+
+x-runtime: &runtime
+  user: '${BIOENV_UID:-1000}:${BIOENV_GID:-1000}'
+  working_dir: /workspace
+  read_only: true
+  tmpfs:
+    - /tmp:rw,nosuid,nodev,mode=1777
+  volumes:
+    - type: bind
+      source: ${BIOENV_WORKSPACE:-./workspace}
+      target: /workspace
+    - type: bind
+      source: ${BIOENV_REFS_DIR:-./refs}
+      target: /refs
+      read_only: true
+  cpus: ${BIOENV_CPUS:-4}
+  mem_limit: ${BIOENV_MEMORY:-8g}
+  pids_limit: ${BIOENV_PIDS:-512}
+  network_mode: none
+
+services:
+  bioenv-core:
+    <<: *runtime
+    image: ${BIOENV_IMAGE:-bioenv}:${BIOENV_VERSION:-0.3.0}-core
+  bioenv-full:
+    <<: *runtime
+    image: ${BIOENV_IMAGE:-bioenv}:${BIOENV_VERSION:-0.3.0}-full
