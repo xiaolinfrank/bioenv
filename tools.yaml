@@ -68,7 +68,7 @@ cli_tools:
   - {name: minimap2, env: align, domain: align, version_cmd: 'minimap2 --version', description: '比对长读段或组装序列', example: 'minimap2 -ax map-ont ref.fa reads.fq'}
   - {name: sambamba, env: align, domain: align, version_cmd: 'sambamba --version', description: '并行处理 BAM 文件', example: 'sambamba sort reads.bam'}
   - {name: mosdepth, env: align, domain: align, version_cmd: 'mosdepth --version', description: '计算比对覆盖深度', example: 'mosdepth sample reads.bam'}
-  - {name: picard, env: align, domain: align, version_cmd: 'picard MarkDuplicates --version', description: '标记重复读段并处理比对文件', example: 'picard MarkDuplicates I=in.bam O=out.bam M=dup.txt'}
+  - {name: picard, env: align, domain: align, version_cmd: 'picard MarkDuplicates --version', ok_codes: [0, 1], description: '标记重复读段并处理比对文件', example: 'picard MarkDuplicates I=in.bam O=out.bam M=dup.txt'}
   - {name: qualimap, env: align, domain: align, version_cmd: 'qualimap --help', ok_codes: [0, 1, 255], description: '生成比对质量报告', example: 'qualimap bamqc -bam reads.bam'}
   - {name: salmon, env: rnaquant, domain: rnaquant, version_cmd: 'salmon --version', description: '估算转录本丰度', example: 'salmon quant -i index -l A -r reads.fq -o quant'}
   - {name: kallisto, env: rnaquant, domain: rnaquant, version_cmd: 'kallisto version', description: '以伪比对进行转录本定量', example: 'kallisto quant -i index -o quant reads_1.fq reads_2.fq'}
@@ -81,7 +81,7 @@ cli_tools:
   - {name: prefetch, env: fetch, package: sra-tools, domain: fetch, version_cmd: 'prefetch --version', description: '下载 SRA 数据至本地', example: 'prefetch --help'}
   - {name: esearch, env: fetch, package: entrez-direct, domain: fetch, version_cmd: 'esearch -help', ok_codes: [0, 1], description: '用 Entrez 查询公共数据库', example: 'esearch -db pubmed -query RNA-seq'}
   - {name: efetch, env: fetch, package: entrez-direct, domain: fetch, version_cmd: 'efetch -help', ok_codes: [0, 1], description: '从 Entrez 获取匹配的记录', example: 'efetch -db nuccore -id NC_000001.11 -format gb'}
-  - {name: datasets, env: fetch, package: ncbi-datasets-cli, domain: fetch, version_cmd: 'datasets version', description: '通过 NCBI Datasets 查询和获取数据', example: 'datasets summary genome taxon human'}
+  - {name: datasets, env: fetch, package: ncbi-datasets-cli, domain: fetch, version_cmd: 'datasets --version', description: '通过 NCBI Datasets 查询和获取数据', example: 'datasets summary genome taxon human'}
   - {name: dataformat, env: fetch, package: ncbi-datasets-cli, domain: fetch, version_cmd: 'dataformat version', description: '将 NCBI Datasets 元数据转换为表格', example: 'dataformat tsv genome --help'}
   - {name: nextflow, env: wf, domain: workflow, version_cmd: 'nextflow -version', description: '运行 Nextflow 工作流', example: 'nextflow run main.nf'}
   - {name: snakemake, env: wf, domain: workflow, version_cmd: 'snakemake --version', description: '运行规则驱动的分析工作流', example: 'snakemake --cores 4'}
@@ -131,7 +131,7 @@ cli_tools:
   - {name: NanoPlot, env: longread, package: nanoplot, domain: longread, version_cmd: 'NanoPlot --version', description: '统计并绘制长读段长度和质量分布', example: 'NanoPlot --fastq reads.fq -o nanoplot'}
   - {name: sniffles, env: longread, domain: longread, version_cmd: 'sniffles --version', description: '从长读段比对中检测结构变异', example: 'sniffles --input reads.bam --vcf calls.vcf'}
   - {name: gatk, env: gatk, package: gatk4, domain: gatk, version_cmd: 'gatk --version', description: '执行 GATK 变异分析', example: 'gatk HaplotypeCaller -R ref.fa -I reads.bam -O calls.vcf.gz'}
-  - {name: picard-gatk, binary: picard, env: gatk, package: picard, domain: gatk, version_cmd: 'picard-gatk MarkDuplicates --version', description: '在 GATK 的 Java 17 环境中运行 Picard', example: 'picard-gatk MarkDuplicates I=in.bam O=out.bam M=dup.txt'}
+  - {name: picard-gatk, binary: picard, env: gatk, package: picard, domain: gatk, version_cmd: 'picard-gatk MarkDuplicates --version', ok_codes: [0, 1], description: '在 GATK 的 Java 17 环境中运行 Picard', example: 'picard-gatk MarkDuplicates I=in.bam O=out.bam M=dup.txt'}
   - {name: kraken2, env: meta, domain: meta, version_cmd: 'kraken2 --version', description: '按本地数据库对读段进行分类', example: 'kraken2 --db /refs/db/kraken2/standard --report report.tsv reads.fq'}
   - {name: bracken, env: meta, domain: meta, version_cmd: 'bracken -v', description: '从 Kraken2 结果估算物种丰度', example: 'bracken -d /refs/db/kraken2/standard -i report.tsv -o abundance.tsv'}
   - {name: metaphlan, env: meta, domain: meta, version_cmd: 'metaphlan --version', description: '按标记基因估计群落组成', example: 'metaphlan --help'}
@@ -194,6 +194,9 @@ r_packages:
     GenomicRanges: bioconductor-genomicranges
     SingleCellExperiment: bioconductor-singlecellexperiment
     clusterProfiler: bioconductor-clusterprofiler
+    GO.db: bioconductor-go.db
+    org.Hs.eg.db: bioconductor-org.hs.eg.db
+    org.Mm.eg.db: bioconductor-org.mm.eg.db
   r-legacy:
     BiocManager: r-biocmanager
     Seurat: r-seurat
@@ -202,3 +205,5 @@ r_packages:
     DESeq2: bioconductor-deseq2
     fgsea: bioconductor-fgsea
     ggplot2: r-ggplot2
+    clusterProfiler: bioconductor-clusterprofiler
+    org.Hs.eg.db: bioconductor-org.hs.eg.db

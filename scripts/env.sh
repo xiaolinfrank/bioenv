@@ -59,9 +59,9 @@ if [[ -z ${BIOENV_ENV_INITIALIZED:-} ]]; then
         export R_LIBS_USER="$_bioenv_task_lib/R/%p/%v"
         for _bioenv_r_bin in "$_bioenv_root"/.pixi/envs/{bio,r-legacy}/bin/Rscript; do
             if [[ -x $_bioenv_r_bin ]]; then
-                _bioenv_r_lib=$("$_bioenv_r_bin" --vanilla -e 'cat(file.path(R.Version()[["platform"]], paste(getRversion()[[1]][1:2], collapse=".")))' 2>/dev/null || true)
+                _bioenv_r_lib=$("$_bioenv_r_bin" --vanilla -e 'cat(Sys.getenv("R_LIBS_USER"))' 2>/dev/null || true)
                 if [[ -n $_bioenv_r_lib ]]; then
-                    mkdir -p "$_bioenv_task_lib/R/$_bioenv_r_lib" 2>/dev/null || true
+                    mkdir -p "$_bioenv_r_lib" 2>/dev/null || true
                 fi
             fi
         done

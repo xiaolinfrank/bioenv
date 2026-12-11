@@ -6,11 +6,13 @@ BIOENV_VERSION ?= 0.3.0
 PLATFORM ?=
 DIST ?= dist
 LOCK_SHA := $(shell if command -v sha256sum >/dev/null 2>&1; then sha256sum pixi.lock; else shasum -a 256 pixi.lock; fi | cut -c1-12)
-BUILD_FLAGS = $(if $(PLATFORM),--platform $(PLATFORM)) --build-arg BIOENV_VERSION=$(BIOENV_VERSION) --build-arg LOCK_SHA=$(LOCK_SHA)
+APT_MIRROR ?=
+BIOCONDUCTOR_MIRROR ?=
+BUILD_FLAGS = $(if $(PLATFORM),--platform $(PLATFORM)) $(if $(APT_MIRROR),--build-arg APT_MIRROR=$(APT_MIRROR)) $(if $(BIOCONDUCTOR_MIRROR),--build-arg BIOCONDUCTOR_MIRROR=$(BIOCONDUCTOR_MIRROR)) --build-arg BIOENV_VERSION=$(BIOENV_VERSION) --build-arg LOCK_SHA=$(LOCK_SHA)
 RUN_FLAGS = $(if $(PLATFORM),--platform $(PLATFORM)) --rm --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,mode=1777
 
 .DEFAULT_GOAL := validate
-.PHONY: lock validate build-core build-full build-dl test-core test-full export-core export-full shell-core clean
+.PHONY: lock validate build-core build-full build-dl test-core test-full test-dl export-core export-full shell-core clean
 
 lock:
 	$(PIXI) lock
@@ -37,7 +39,7 @@ validate:
 build-core build-full build-dl: build-%:
 	$(DOCKER) build $(BUILD_FLAGS) --target $* -t $(IMAGE):$(BIOENV_VERSION)-$* .
 
-test-core test-full: test-%:
+test-core test-full test-dl: test-%:
 	$(DOCKER) run $(RUN_FLAGS) $(IMAGE):$(BIOENV_VERSION)-$* python /opt/bioenv/tests/smoke_test.py
 	$(DOCKER) run $(RUN_FLAGS) $(IMAGE):$(BIOENV_VERSION)-$* python /opt/bioenv/tests/functional_test.py
 

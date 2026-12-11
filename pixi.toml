@@ -172,6 +172,8 @@ fortran-compiler = "*"
 make = "*"
 cmake = "*"
 pkg-config = "*"
+# 固定 <=2.44（避免新版将 share/X11/xkb 改为目录软链，在禁用软链模式下触发链接问题）
+xkeyboard-config = "<=2.44"
 # 通用命令行
 pigz = "*"
 zstd = "*"
@@ -217,7 +219,8 @@ bedtools = "*"
 # 转录组定量与注释处理
 [feature.rnaquant.dependencies]
 python = "3.12.*"
-salmon = "*"
+# salmon 2.x 在 bioconda linux-aarch64 上使用了 ARMv8.4+ 指令，在鲲鹏 920 (ARMv8.2) 会触发 SIGILL，固定为 1.x
+salmon = ">=1.10,<2"
 kallisto = "*"
 subread = "*"
 rsem = "*"
@@ -275,9 +278,10 @@ vsearch = "*"
 prodigal = "*"
 viennarna = "*"
 
-# 组装与评估（quast 在 aarch64 上仅有 py3.13 构建）
+# 组装与评估（quast 在 aarch64 上仅有 py3.13 构建，且 quast 5.3.0 仍导入 distutils.version.LooseVersion，需 setuptools 提供垫片）
 [feature.asm.dependencies]
 python = "3.13.*"
+setuptools = "<82"
 spades = "*"
 megahit = "*"
 flye = "*"
@@ -321,6 +325,7 @@ cooler = "*"
 hicexplorer = "*"
 chromap = "*"
 samtools = "*"
+xkeyboard-config = "<=2.44"
 
 # 工作流引擎（在容器内以本地执行器运行，调用上面各环境的工具）
 [feature.wf.dependencies]

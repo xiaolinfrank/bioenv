@@ -77,7 +77,7 @@ make build-dl
 make export-core                         # dist/ 中的镜像 tar 文件名带锁文件短哈希
 ```
 
-`make validate` 验证 Pixi TOML、工具清单和生成脚本，产出放在临时目录。`make test-core` 和 `make test-full` 在只读、断网容器中运行 CLI/导包冒烟测试和合成数据功能测试。发布镜像时可在各自的原生节点执行 `make build-full PLATFORM=linux/arm64` 或 `PLATFORM=linux/amd64`。CI 或发布构建宜将 Dockerfile 的 `PIXI_IMAGE` 构建参数固定到版本或摘要。
+`make validate` 验证 Pixi TOML、工具清单和生成脚本，产出放在临时目录。`make test-core` 和 `make test-full` 在只读、断网容器中运行 CLI/导包冒烟测试和合成数据功能测试。发布镜像时可在各自的原生节点执行 `make build-full PLATFORM=linux/arm64` 或 `PLATFORM=linux/amd64`。在国内网络构建时，可传入 `APT_MIRROR=mirrors.tuna.tsinghua.edu.cn` 与 `BIOCONDUCTOR_MIRROR=https://mirrors.westlake.edu.cn/bioconductor` 加速系统包与 Bioconductor 注释数据包拉取。CI 或发布构建宜将 Dockerfile 的 `PIXI_IMAGE` 构建参数固定到版本或摘要。
 
 ## 扩展环境与任务库
 
