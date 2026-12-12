@@ -1,4 +1,4 @@
-# bioenv —— 通用生物信息分析容器的环境规格（v0.3）
+# bioenv —— 通用生物信息分析容器的环境规格（v0.4）
 # 设计说明见 docs/生信通用容器环境_调研与设计方案.md
 #
 # 分层原则（v0.1 实测求解失败后调整）：
@@ -10,7 +10,7 @@
 
 [workspace]
 name = "bioenv"
-version = "0.3.0"
+version = "0.4.0"
 channels = ["conda-forge", "bioconda"]
 platforms = ["linux-64", "linux-aarch64"]
 
@@ -185,6 +185,32 @@ git = "*"
 git-lfs = "*"
 curl = "*"
 wget = "*"
+# v0.4 P0 新增：文档解析、矢量/交互绘图、检索、单细胞扩展、蛋白组与病理
+ripgrep = "*"
+tiledbsoma-py = "*"
+cellxgene-census = "*"
+xlrd = "*"
+pypdf = "*"
+pdfplumber = "*"
+pytesseract = "*"
+tesseract = "*"
+cairosvg = "*"
+altair = "*"
+matplotlib-venn = "*"
+arviz = "*"
+faiss-cpu = "*"
+hmmlearn = "*"
+pybigwig = "*"
+pyliftover = "*"
+geoparse = "*"
+biopandas = "*"
+cellrank = "*"
+pertpy = "*"
+openslide-python = "*"
+r-signac = "*"
+bioconductor-deqms = "*"
+r-pwr = "*"
+r-platetools = "*"
 
 # ======================================================================== 命令行工具环境
 # 质控与预处理
@@ -240,6 +266,7 @@ plink = "*"
 plink2 = "*"
 delly = "*"
 cnvkit = "*"
+vardict-java = "*"
 samtools = "*"
 
 # 表观组：ChIP / ATAC / 甲基化
@@ -256,6 +283,7 @@ ucsc-bedgraphtobigwig = "*"
 ucsc-bigwigtobedgraph = "*"
 ucsc-bedtobigbed = "*"
 ucsc-liftover = "*"
+mageck = "*"
 
 # 序列比对、系统发育、蛋白同源搜索
 [feature.seq.dependencies]
@@ -277,6 +305,8 @@ cd-hit = "*"
 vsearch = "*"
 prodigal = "*"
 viennarna = "*"
+tskit = "*"
+mrbayes = "*"
 
 # 组装与评估（quast 在 aarch64 上仅有 py3.13 构建，且 quast 5.3.0 仍导入 distutils.version.LooseVersion，需 setuptools 提供垫片）
 [feature.asm.dependencies]
@@ -287,6 +317,7 @@ megahit = "*"
 flye = "*"
 quast = "*"
 busco = "*"
+augustus = "*"
 
 # 长读长
 [feature.longread.dependencies]
@@ -381,6 +412,76 @@ bioconductor-scran = "*"
 bioconductor-genomicranges = "*"
 bioconductor-rtracklayer = "*"
 
+
+# 结构生物学与计算化学（CADD / 分子对接 / 分子动力学）
+[feature.chem.dependencies]
+python = "3.12.*"
+rdkit = "*"
+openbabel = "*"
+vina = "*"
+gemmi = "*"
+plip = "*"
+foldseek = "*"
+pymol-open-source = "*"
+pubchempy = "*"
+certifi = "*"
+descriptastorus = "*"
+# descriptastorus 2.7.0.4 在 raw.py 顶层直接 import six，但元数据未声明该依赖
+six = "*"
+gromacs = "*"
+xkeyboard-config = "<=2.44"
+
+[feature.chem.pypi-dependencies]
+# conda-forge 上 meeko >=0.6 依赖无 ARM64 py3.12 构建的 prody，会回退到与 rdkit 2026 不兼容的 0.5.0；改走 PyPI 统一 0.8.0
+meeko = ">=0.8"
+
+# 细菌基因组高精度注释（Bakta >=1.10 需 libzlib 1.3，与 Prokka 的 zlib 1.2 隔离）
+[feature.bakta.dependencies]
+python = "3.11.*"
+bakta = ">=1.10"
+
+# 宏基因组 MAG 质控（CheckM2 独立隔离特定 diamond/tensorflow 约束）
+[feature.checkm2.dependencies]
+checkm2 = "*"
+
+# Perl 生态注释工具（Ensembl VEP + Prokka 共享 perl-bioperl 体系）
+[feature.vep.dependencies]
+ensembl-vep = "*"
+prokka = "*"
+
+# 结构变异 Manta（官方仍依赖 Python 2.7，独立极简环境）
+[feature.sv-manta.dependencies]
+manta = "*"
+
+# 单细胞调控网络、多组学因子分解与免疫组库（pyscenic/arboreto 依赖旧版 numpy/dask，独立于 bio）
+[feature.sc-ext.dependencies]
+python = "3.10.*"
+pyscenic = "*"
+arboreto = "*"
+mofapy2 = "*"
+harmony-pytorch = "*"
+airr = "*"
+
+# 流式细胞术、质谱 mzML/GC-MS 与显微粒子追踪（Python 侧补齐 R flowCore/xcms）
+[feature.assay.dependencies]
+python = "3.12.*"
+fcsparser = "*"
+# fcsparser 0.2.8 在 api.py 顶层直接 import six，但元数据未声明该依赖
+six = "*"
+pymzml = "*"
+trackpy = "*"
+bokeh = "*"
+networkx = "*"
+pandas = "*"
+scipy = "*"
+matplotlib = "*"
+lxml = "*"
+cython = "*"
+xkeyboard-config = "<=2.44"
+
+[feature.assay.pypi-dependencies]
+PyMassSpec = "*"
+
 [environments]
 bio = { features = ["analysis"], no-default-feature = true }
 r-legacy = { features = ["r-legacy"], no-default-feature = true }
@@ -398,3 +499,10 @@ meta = { features = ["meta"], no-default-feature = true }
 hic = { features = ["hic"], no-default-feature = true }
 dl = { features = ["dl"], no-default-feature = true }
 wf = { features = ["wf"], no-default-feature = true }
+chem = { features = ["chem"], no-default-feature = true }
+bakta = { features = ["bakta"], no-default-feature = true }
+checkm2 = { features = ["checkm2"], no-default-feature = true }
+vep = { features = ["vep"], no-default-feature = true }
+sv-manta = { features = ["sv-manta"], no-default-feature = true }
+sc-ext = { features = ["sc-ext"], no-default-feature = true }
+assay = { features = ["assay"], no-default-feature = true }

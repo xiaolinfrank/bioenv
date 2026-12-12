@@ -131,6 +131,44 @@ def java_tool(cwd, env, tool, flag, java_version):
     assert re.search(rf'version "{java_version}(?:[.+-]|\")', stdout + stderr), stdout + stderr
 
 
+def chem_stack(cwd):
+    (cwd / "aspirin.smi").write_text("CC(=O)Oc1ccccc1C(=O)O aspirin\n", encoding="ascii")
+    command("chem", "obabel", "aspirin.smi", "-O", "aspirin.pdbqt", "--gen3d", cwd=cwd)
+    pdbqt = (cwd / "aspirin.pdbqt").read_text(encoding="ascii", errors="replace")
+    assert "ATOM" in pdbqt and "ROOT" in pdbqt, pdbqt[:400]
+    out, err = command("chem", "vina", "--version", cwd=cwd)
+    assert "AutoDock Vina" in (out + err), out + err
+    out, err = command("chem", "foldseek", "version", cwd=cwd)
+    assert (out + err).strip(), "empty foldseek version"
+    command(
+        "chem", "python", "-c",
+        "import meeko, descriptastorus; "
+        "from descriptastorus.descriptors import rdDescriptors; "
+        "res = rdDescriptors.RDKit2D().process('CC(=O)Oc1ccccc1C(=O)O'); "
+        "assert res[0] is True and len(res) > 100",
+        cwd=cwd,
+    )
+
+
+def sc_ext_stack(cwd):
+    command(
+        "sc-ext", "python", "-c",
+        "import pyscenic, arboreto, mofapy2, harmony, airr, torch; "
+        "x = torch.randn(4, 4) @ torch.randn(4, 4); assert x.shape == (4, 4)",
+        cwd=cwd,
+    )
+
+
+def assay_stack(cwd):
+    command(
+        "assay", "python", "-c",
+        "import fcsparser, pymzml, pyms, pandas as pd, trackpy as tp; "
+        "df = pd.DataFrame({'x': [1.0, 2.0, 1.1, 2.1], 'y': [1.0, 2.0, 1.0, 2.1], 'frame': [0, 0, 1, 1]}); "
+        "linked = tp.link(df, search_range=1.0); assert linked['particle'].nunique() == 2",
+        cwd=cwd,
+    )
+
+
 def fixtures(cwd):
     rng = random.Random(7)
     ref = "".join(rng.choices("ACGT", k=420))
@@ -154,10 +192,13 @@ def main():
                 "stopifnot(packageVersion('Seurat') < '5.0.0')\n" + SEURAT_PCA, cwd=cwd)),
             ("GATK with Java 17", "gatk", lambda: java_tool(cwd, "gatk", "gatk", "--version", 17)),
             ("snpEff with Java 21", "variant", lambda: java_tool(cwd, "variant", "snpEff", "-version", 21)),
+            ("CADD: OpenBabel, Vina, Foldseek, descriptastorus", "chem", lambda: chem_stack(cwd)),
+            ("Single-cell ext: pySCENIC, mofapy2, harmony", "sc-ext", lambda: sc_ext_stack(cwd)),
+            ("Assay: fcsparser, pymzML, PyMassSpec, trackpy", "assay", lambda: assay_stack(cwd)),
         ]
         required = {"bio", "align", "qc"}
         if manifest["tier"] in {"full", "dl"}:
-            required.update({"seq", "r-legacy", "gatk", "variant"})
+            required.update({"seq", "r-legacy", "gatk", "variant", "chem", "sc-ext", "assay"})
         failures = 0
         print(f"{'Status':6} {'Environment':12} Test", flush=True)
         for name, env, test in tests:

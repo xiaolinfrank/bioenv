@@ -4,7 +4,7 @@ ARG PIXI_IMAGE=ghcr.io/prefix-dev/pixi:latest
 ARG UBUNTU_IMAGE=ubuntu:24.04
 ARG APT_MIRROR=
 ARG BIOCONDUCTOR_MIRROR=
-ARG BIOENV_VERSION=0.3.0
+ARG BIOENV_VERSION=0.4.0
 ARG LOCK_SHA=unknown
 # Docker forwards HTTP_PROXY and HTTPS_PROXY as predefined build arguments.
 
@@ -119,6 +119,30 @@ RUN --mount=type=cache,id=bioenv-rattler,target=/root/.cache/rattler/cache \
        /opt/bioenv/bin/pixi install --locked --run-post-link-scripts -e hic
 RUN PATH="/opt/bioenv/.pixi/envs/bio/bin:$PATH" /opt/bioenv/bin/pixi run --locked -e r-legacy Rscript --vanilla -e \
         'IRkernel::installspec(name="ir-legacy", displayname="R 4.3 (r-legacy)", prefix="/opt/bioenv")'
+RUN --mount=type=cache,id=bioenv-rattler,target=/root/.cache/rattler/cache \
+    RATTLER_CACHE_DIR=/root/.cache/rattler/cache \
+    PIXI_CACHE_DIR=/root/.cache/rattler/cache \
+    /opt/bioenv/bin/pixi install --locked --run-post-link-scripts -e chem \
+    && RATTLER_CACHE_DIR=/root/.cache/rattler/cache \
+       PIXI_CACHE_DIR=/root/.cache/rattler/cache \
+       /opt/bioenv/bin/pixi install --locked --run-post-link-scripts -e bakta \
+    && RATTLER_CACHE_DIR=/root/.cache/rattler/cache \
+       PIXI_CACHE_DIR=/root/.cache/rattler/cache \
+       /opt/bioenv/bin/pixi install --locked --run-post-link-scripts -e checkm2
+RUN --mount=type=cache,id=bioenv-rattler,target=/root/.cache/rattler/cache \
+    RATTLER_CACHE_DIR=/root/.cache/rattler/cache \
+    PIXI_CACHE_DIR=/root/.cache/rattler/cache \
+    /opt/bioenv/bin/pixi install --locked --run-post-link-scripts -e vep \
+    && RATTLER_CACHE_DIR=/root/.cache/rattler/cache \
+       PIXI_CACHE_DIR=/root/.cache/rattler/cache \
+       /opt/bioenv/bin/pixi install --locked --run-post-link-scripts -e sv-manta
+RUN --mount=type=cache,id=bioenv-rattler,target=/root/.cache/rattler/cache \
+    RATTLER_CACHE_DIR=/root/.cache/rattler/cache \
+    PIXI_CACHE_DIR=/root/.cache/rattler/cache \
+    /opt/bioenv/bin/pixi install --locked --run-post-link-scripts -e sc-ext \
+    && RATTLER_CACHE_DIR=/root/.cache/rattler/cache \
+       PIXI_CACHE_DIR=/root/.cache/rattler/cache \
+       /opt/bioenv/bin/pixi install --locked --run-post-link-scripts -e assay
 
 FROM full-envs AS dl-envs
 WORKDIR /opt/bioenv
@@ -168,7 +192,7 @@ LABEL org.opencontainers.image.title="bioenv-core" \
 USER analyst
 WORKDIR /workspace
 
-# ---------- Tier 2: full (15 environments, shares core-envs layers) ----------
+# ---------- Tier 2: full (22 environments, shares core-envs layers) ----------
 FROM full-envs AS full
 ARG BIOENV_VERSION
 ARG LOCK_SHA
@@ -209,7 +233,7 @@ LABEL org.opencontainers.image.title="bioenv-full" \
 USER analyst
 WORKDIR /workspace
 
-# ---------- Tier 3: dl (16 environments, shares full-envs layers) ----------
+# ---------- Tier 3: dl (23 environments, shares full-envs layers) ----------
 FROM dl-envs AS dl
 ARG BIOENV_VERSION
 ARG LOCK_SHA

@@ -72,13 +72,13 @@ bioenv run r-legacy Rscript --vanilla -e 'print(packageVersion("Seurat"))'
 
 `bio` 默认在 `PATH` 上。使用 Python 3.12、R 4.5 和 Bioconductor 3.22，Python/R 可通过 rpy2、reticulate 和 Jupyter 配合使用。
 
-- 组学与统计包含 Seurat 5、DESeq2、edgeR、limma、clusterProfiler、fgsea、WGCNA、ComplexHeatmap、Scanpy 和 AnnData。
-- 化学信息学与结构分析包含 RDKit、OpenMM。
-- 常用命令包括 `samtools`、`bcftools`、`bedtools`、`seqkit`。
+- 组学与统计包含 Seurat 5、Signac、DESeq2、DEqMS、edgeR、limma、clusterProfiler、fgsea、WGCNA、ComplexHeatmap、Scanpy、AnnData、CellRank 和 pertpy。
+- 化学信息学、病理、文档解析与检索包含 RDKit、OpenMM、OpenSlide、FAISS、pypdf/pdfplumber、tesseract 与 `rg`（ripgrep）。
+- 常用命令包括 `samtools`、`bcftools`、`bedtools`、`seqkit`、`rg`。
 
 ### CLI 工具直接调用
 
-镜像按层级提供 13 个 CLI 环境 `qc`、`align`、`rnaquant`、`variant`、`epi`、`seq`、`asm`、`longread`、`fetch`、`gatk`、`meta`、`hic`、`wf`。已公开的 `fastqc`、`STAR`、`salmon`、`gatk`、`snpEff`、`macs3`、`kraken2`、`nextflow` 等命令通过 `/opt/bioenv/bin` 包装脚本自动激活对应环境。
+镜像按层级提供 19 个 CLI/领域工具环境 `qc`、`align`、`rnaquant`、`variant`、`epi`、`seq`、`asm`、`longread`、`fetch`、`gatk`、`meta`、`hic`、`wf`、`chem`、`bakta`、`checkm2`、`vep`、`sv-manta`、`sc-ext`（以及纯 Python 库环境 `assay`）。已公开的 `fastqc`、`STAR`、`salmon`、`gatk`、`snpEff`、`vep`、`macs3`、`mageck`、`vina`、`foldseek`、`gmx`、`bakta`、`checkm2`、`prokka`、`configManta.py`、`pyscenic`、`airr-tools`、`kraken2`、`nextflow` 等命令通过 `/opt/bioenv/bin` 包装脚本自动激活对应环境。
 
 同名程序按镜像的 `PATH` 与工具映射解析。`samtools` 等优先使用 `bio` 版本。需要同一工具的指定环境版本时显式调用，例如 `bioenv run align samtools --version`。保持各环境的 `PATH`、`LD_LIBRARY_PATH`、`JAVA_HOME`、`PYTHONPATH` 与 R 库路径独立。
 
@@ -91,6 +91,10 @@ bioenv run r-legacy Rscript --vanilla -e 'print(packageVersion("Seurat"))'
 | 依赖 NumPy 1.x 的 Hi-C Python 脚本 | `bioenv run hic python analysis.py` |
 | 调用 CNVkit Python 3.10 依赖栈 | `bioenv run variant python analysis.py` |
 | 依赖 QUAST Python 3.13 的组装脚本 | `bioenv run asm python analysis.py` |
+| 调用 CADD / 分子对接 / PyMOL Python 接口 | `bioenv run chem python docking.py`（含 OpenBabel、Meeko、PLIP、PubChemPy、descriptastorus） |
+| 调用群体树序列 `tskit` | `bioenv run seq python popgen.py` |
+| 单细胞调控网络、多组学因子分解与免疫组库 | `bioenv run sc-ext python scenic_mofa.py`（含 pySCENIC、arboreto、mofapy2、harmony-pytorch、airr） |
+| Python 流式细胞术、质谱 mzML/GC-MS 与粒子追踪 | `bioenv run assay python assay_analysis.py`（含 fcsparser、pymzML、PyMassSpec `pyms`、trackpy） |
 
 镜像层级按 `core` → `full` → `dl` 累加。环境缺失时请求平台分配对应层级。各层环境和双架构版本见[环境与版本](references/environments.md)。
 

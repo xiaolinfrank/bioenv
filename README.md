@@ -7,26 +7,33 @@ bioenv 是面向科研分析和 Agent 的通用生信容器。Pixi 锁定 `linux
 | 层级 | 环境数 | 包含的环境 |
 | --- | ---: | --- |
 | `core` | 6 | `bio`, `qc`, `align`, `rnaquant`, `fetch`, `wf` |
-| `full` | 15 | `core` 加 `r-legacy`, `variant`, `epi`, `seq`, `asm`, `longread`, `gatk`, `meta`, `hic` |
-| `dl` | 16 | `full` 加 `dl`（CPU 版） |
+| `full` | 22 | `core` 加 `r-legacy`, `variant`, `epi`, `seq`, `asm`, `longread`, `gatk`, `meta`, `hic`, `chem`, `bakta`, `checkm2`, `vep`, `sv-manta`, `sc-ext`, `assay` |
+| `dl` | 23 | `full` 加 `dl`（CPU 版） |
 
 | 环境 | 起始层级 | 用途与代表工具 |
 | --- | --- | --- |
-| `bio` | core | Python 3.12、R 4.5、Bioconductor 3.22、Jupyter、Scanpy、Seurat、RDKit、samtools |
+| `bio` | core | Python 3.12、R 4.5、Bioconductor 3.22、Jupyter、Scanpy、CellRank、pertpy、Seurat 5、Signac、DEqMS、RDKit、OpenSlide、FAISS、ripgrep、samtools |
 | `qc` | core | FastQC、MultiQC、fastp、Cutadapt、UMI-tools |
 | `align` | core | BWA、Bowtie 2、HISAT2、STAR、minimap2、Picard、Qualimap |
 | `rnaquant` | core | Salmon、kallisto、featureCounts、RSEM、StringTie、AGAT |
 | `fetch` | core | SRA Toolkit、Entrez Direct、NCBI Datasets CLI |
 | `wf` | core | Nextflow、Snakemake |
 | `r-legacy` | full | R 4.3、Bioconductor 3.18、Seurat 4，用 `bioenv run r-legacy Rscript …` 调用 |
-| `variant` | full | FreeBayes、VCFtools、PLINK、CNVkit、snpEff（Java 21） |
-| `epi` | full | MACS3、HOMER、deepTools、Chromap、Bismark、UCSC 工具 |
-| `seq` | full | BLAST、DIAMOND、MMseqs2、HMMER、MAFFT、IQ-TREE、ViennaRNA |
-| `asm` | full | SPAdes、MEGAHIT、Flye、QUAST、BUSCO |
+| `variant` | full | FreeBayes、VCFtools、PLINK、CNVkit、VarDictJava、snpEff（Java 21） |
+| `epi` | full | MACS3、MAGeCK、HOMER、deepTools、Chromap、Bismark、UCSC 工具 |
+| `seq` | full | BLAST、DIAMOND、MMseqs2、HMMER、MAFFT、IQ-TREE、MrBayes、tskit、ViennaRNA |
+| `asm` | full | SPAdes、MEGAHIT、Flye、QUAST、BUSCO、AUGUSTUS |
 | `longread` | full | NanoPlot、Sniffles，另含该环境自己的 minimap2 |
 | `gatk` | full | GATK、Picard（Java 17，Picard 入口为 `picard-gatk`） |
 | `meta` | full | Kraken 2、Bracken、MetaPhlAn、HUMAnN |
 | `hic` | full | pairtools、cooler、HiCExplorer |
+| `chem` | full | OpenBabel、AutoDock Vina、Meeko、PLIP、Foldseek、PyMOL、GROMACS |
+| `bakta` | full | Bakta（细菌基因组与质粒高精度注释，Python 3.11） |
+| `checkm2` | full | CheckM2（宏基因组 MAG 完整度与污染度评估） |
+| `vep` | full | Ensembl VEP 116 与 Prokka（独立 Perl 生态） |
+| `sv-manta` | full | Manta（肿瘤/生殖系结构变异检测，独立 Python 2.7） |
+| `sc-ext` | full | pySCENIC、arboreto、mofapy2、harmony-pytorch、airr（调控网络、多组学因子分解与免疫组库） |
+| `assay` | full | fcsparser、pymzML、PyMassSpec、trackpy（Python 流式、质谱与活细胞追踪） |
 | `dl` | dl | PyTorch、scvi-tools、Transformers、Cellpose、ESM |
 
 ## 运行容器
@@ -40,7 +47,7 @@ docker run -d --name bioenv-task --user "$(id -u):$(id -g)" \
   --network none --cpus 4 --memory 8g --pids-limit 512 \
   --read-only --tmpfs /tmp:rw,nosuid,nodev,mode=1777 \
   -v "$PWD/workspace:/workspace" -v "$PWD/refs:/refs:ro" \
-  bioenv:0.3.0-core
+  bioenv:0.4.0-core
 ```
 
 Agent 从宿主机通过 `docker exec` 发起任务。登录 shell（`bash -lc`）会自动经 `/etc/profile.d/bioenv.sh` 初始化线程数、可写缓存目录、任务级库路径与 `bio` 激活环境；不走登录 shell 时，也可显式通过 `/opt/bioenv/scripts/entrypoint.sh` 启动。

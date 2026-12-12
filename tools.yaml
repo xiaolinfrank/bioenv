@@ -1,11 +1,11 @@
 schema_version: 1
 tiers:
   core: [bio, qc, align, rnaquant, fetch, wf]
-  full: [bio, qc, align, rnaquant, fetch, wf, r-legacy, variant, epi, seq, asm, longread, gatk, meta, hic]
-  dl: [bio, qc, align, rnaquant, fetch, wf, r-legacy, variant, epi, seq, asm, longread, gatk, meta, hic, dl]
+  full: [bio, qc, align, rnaquant, fetch, wf, r-legacy, variant, epi, seq, asm, longread, gatk, meta, hic, chem, bakta, checkm2, vep, sv-manta, sc-ext, assay]
+  dl: [bio, qc, align, rnaquant, fetch, wf, r-legacy, variant, epi, seq, asm, longread, gatk, meta, hic, chem, bakta, checkm2, vep, sv-manta, sc-ext, assay, dl]
 
 environments:
-  bio: {tier: core, role: analysis, summary: '主分析环境，Python 3.12、R 4.5、Bioconductor 3.22 与组学、统计、化学信息学库'}
+  bio: {tier: core, role: analysis, summary: '主分析环境，Python 3.12、R 4.5、Bioconductor 3.22 与组学、单细胞、蛋白组、病理及文档解析库'}
   qc: {tier: core, role: tools, summary: '测序读段质控、剪切与 UMI 处理'}
   align: {tier: core, role: tools, summary: '短读段和长读段比对、比对文件质控'}
   rnaquant: {tier: core, role: tools, summary: 'RNA 定量、转录本组装与注释格式转换'}
@@ -20,6 +20,13 @@ environments:
   gatk: {tier: full, role: tools, summary: 'GATK 与 Picard，Java 17'}
   meta: {tier: full, role: tools, summary: '宏基因组物种分类与功能注释'}
   hic: {tier: full, role: tools, summary: 'Hi-C 读对处理与接触矩阵构建'}
+  chem: {tier: full, role: tools, summary: '结构生物学与计算化学：OpenBabel、AutoDock Vina、Meeko、PLIP、Foldseek、PyMOL、GROMACS'}
+  bakta: {tier: full, role: tools, summary: '细菌基因组与质粒高精度注释（Bakta >=1.11，Python 3.11）'}
+  checkm2: {tier: full, role: tools, summary: '宏基因组 MAG 完整度与污染度评估（CheckM2）'}
+  vep: {tier: full, role: tools, summary: 'Perl 注释工具：Ensembl VEP 116 与 Prokka'}
+  sv-manta: {tier: full, role: tools, summary: 'Manta 肿瘤/生殖系结构变异检测（隔离 Python 2.7）'}
+  sc-ext: {tier: full, role: analysis, summary: '单细胞调控网络（pySCENIC/arboreto）、多组学因子分解（mofapy2）、harmony-pytorch 与免疫组库（airr）'}
+  assay: {tier: full, role: analysis, summary: 'Python 流式细胞术（fcsparser）、质谱（pymzML/PyMassSpec）与显微粒子追踪（trackpy）'}
   dl: {tier: dl, role: dl, summary: 'CPU 深度学习环境，包含 PyTorch、scvi-tools、Cellpose 与 ESM'}
 
 # package 对应 Pixi 依赖名。name 是目录中的唯一命令名。
@@ -52,6 +59,8 @@ cli_tools:
   - {name: make, env: bio, domain: general, version_cmd: 'make --version', description: '按 Makefile 执行任务', example: 'make -n'}
   - {name: cmake, env: bio, domain: general, version_cmd: 'cmake --version', description: '配置与构建 C/C++ 工程', example: 'cmake -S . -B build'}
   - {name: pkg-config, env: bio, domain: general, version_cmd: 'pkg-config --version', description: '查询编译和链接参数', example: 'pkg-config --list-all'}
+  - {name: rg, env: bio, package: ripgrep, domain: general, version_cmd: 'rg --version', description: '高速正则搜索代码、日志与大文本', example: 'rg "TP53" results/'}
+  - {name: tesseract, env: bio, domain: general, version_cmd: 'tesseract --version', description: '识别扫描图像或文献图表中的文字', example: 'tesseract figure.png out'}
   - {name: fastqc, env: qc, domain: qc, version_cmd: 'fastqc --version', description: '生成测序读段质控报告', example: 'fastqc reads.fq.gz'}
   - {name: multiqc, env: qc, domain: qc, version_cmd: 'multiqc --version', description: '汇总多样本质控报告', example: 'multiqc results/'}
   - {name: fastp, env: qc, domain: qc, version_cmd: 'fastp --version', description: '剪切接头并过滤低质量读段', example: 'fastp -i reads.fq.gz -o clean.fq.gz'}
@@ -92,6 +101,7 @@ cli_tools:
   - {name: plink2, env: variant, domain: variant, version_cmd: 'plink2 --version', description: '处理 PLINK 2 基因型数据', example: 'plink2 --pfile cohort --freq'}
   - {name: delly, env: variant, domain: variant, version_cmd: 'delly --version', description: '从比对文件识别结构变异', example: 'delly call -g ref.fa -o calls.bcf reads.bam'}
   - {name: cnvkit.py, env: variant, package: cnvkit, domain: variant, version_cmd: 'cnvkit.py version', description: '估计测序样本的拷贝数变化', example: 'cnvkit.py batch --help'}
+  - {name: vardict-java, env: variant, domain: variant, version_cmd: 'vardict-java -h', ok_codes: [0, 1], description: '检测低频体细胞及生殖系突变', example: 'vardict-java -G ref.fa -b tumor.bam -c 1 -S 2 -E 3 regions.bed'}
   - {name: macs3, env: epi, domain: epi, version_cmd: 'macs3 --version', description: '检测 ChIP/ATAC 等数据中的富集峰', example: 'macs3 callpeak -t chip.bam -f BAM -n sample'}
   - {name: findMotifsGenome.pl, env: epi, package: homer, domain: epi, version_cmd: 'findMotifsGenome.pl', ok_codes: [0, 1, 255], description: '用本地参考基因组分析区间的基序富集', example: 'findMotifsGenome.pl peaks.bed ref.fa motifs/'}
   - {name: annotatePeaks.pl, env: epi, package: homer, domain: epi, version_cmd: 'annotatePeaks.pl', ok_codes: [0, 1, 255], description: '为富集峰添加基因组注释', example: 'annotatePeaks.pl peaks.bed hg38'}
@@ -104,6 +114,7 @@ cli_tools:
   - {name: bigWigToBedGraph, env: epi, package: ucsc-bigwigtobedgraph, domain: epi, version_cmd: 'bigWigToBedGraph', ok_codes: [0, 1, 255], description: '将 bigWig 转为 bedGraph', example: 'bigWigToBedGraph signal.bw signal.bedGraph'}
   - {name: bedToBigBed, env: epi, package: ucsc-bedtobigbed, domain: epi, version_cmd: 'bedToBigBed', ok_codes: [0, 1, 255], description: '将 BED 转为 bigBed', example: 'bedToBigBed peaks.bed chrom.sizes peaks.bb'}
   - {name: liftOver, env: epi, package: ucsc-liftover, domain: epi, version_cmd: 'liftOver', ok_codes: [0, 1, 255], description: '使用 chain 文件转换基因组坐标', example: 'liftOver in.bed ref.chain.gz out.bed unmapped.bed'}
+  - {name: mageck, env: epi, domain: epi, version_cmd: 'mageck --version', description: '分析 CRISPR 基因敲除筛选文库', example: 'mageck test -k counts.txt -t treat -c ctrl -n screen'}
   - {name: blastn, env: seq, package: blast, domain: seq, version_cmd: 'blastn -version', description: '查询核酸序列同源性', example: 'blastn -query query.fa -db nucl -outfmt 6'}
   - {name: blastp, env: seq, package: blast, domain: seq, version_cmd: 'blastp -version', description: '查询蛋白质序列同源性', example: 'blastp -query proteins.fa -db prot -outfmt 6'}
   - {name: makeblastdb, env: seq, package: blast, domain: seq, version_cmd: 'makeblastdb -version', description: '从 FASTA 建立本地 BLAST 数据库', example: 'makeblastdb -in ref.fa -dbtype nucl'}
@@ -123,11 +134,13 @@ cli_tools:
   - {name: vsearch, env: seq, domain: seq, version_cmd: 'vsearch --version', description: '聚类、去冗余和搜索核酸序列', example: 'vsearch --derep_fulllength in.fa --output unique.fa'}
   - {name: prodigal, env: seq, domain: seq, version_cmd: 'prodigal -v', description: '预测原核基因组中的编码区域', example: 'prodigal -i assembly.fa -a proteins.fa -f gff -o genes.gff'}
   - {name: RNAfold, env: seq, package: viennarna, domain: seq, version_cmd: 'RNAfold --version', description: '预测 RNA 二级结构', example: 'RNAfold --noPS < rna.fa'}
+  - {name: mb, env: seq, package: mrbayes, domain: seq, version_cmd: 'mb -v', ok_codes: [0, 1], description: '以贝叶斯 MCMC 推断系统发育树', example: 'mb analysis.nex'}
   - {name: spades.py, env: asm, package: spades, domain: asm, version_cmd: 'spades.py --version', description: '组装短读段测序数据', example: 'spades.py -1 r1.fq -2 r2.fq -o assembly'}
   - {name: megahit, env: asm, domain: asm, version_cmd: 'megahit --version', description: '组装宏基因组短读段', example: 'megahit -1 r1.fq -2 r2.fq -o assembly'}
   - {name: flye, env: asm, domain: asm, version_cmd: 'flye --version', description: '组装长读段基因组', example: 'flye --nano-hq reads.fq -o assembly'}
   - {name: quast.py, env: asm, package: quast, domain: asm, version_cmd: 'quast.py --version', description: '评估基因组组装质量', example: 'quast.py contigs.fa -o quast'}
   - {name: busco, env: asm, domain: asm, version_cmd: 'busco --version', description: '以保守基因集评估组装完整性', example: 'busco --offline -i contigs.fa -o report -m genome -l /refs/db/busco/lineage'}
+  - {name: augustus, env: asm, domain: asm, version_cmd: 'augustus --version', description: '预测真核基因组中的从头编码基因', example: 'augustus --species=human contigs.fa'}
   - {name: NanoPlot, env: longread, package: nanoplot, domain: longread, version_cmd: 'NanoPlot --version', description: '统计并绘制长读段长度和质量分布', example: 'NanoPlot --fastq reads.fq -o nanoplot'}
   - {name: sniffles, env: longread, domain: longread, version_cmd: 'sniffles --version', description: '从长读段比对中检测结构变异', example: 'sniffles --input reads.bam --vcf calls.vcf'}
   - {name: gatk, env: gatk, package: gatk4, domain: gatk, version_cmd: 'gatk --version', description: '执行 GATK 变异分析', example: 'gatk HaplotypeCaller -R ref.fa -I reads.bam -O calls.vcf.gz'}
@@ -139,6 +152,22 @@ cli_tools:
   - {name: pairtools, env: hic, domain: hic, version_cmd: 'pairtools --version', description: '解析和处理 Hi-C 读对', example: 'pairtools parse -c chrom.sizes reads.sam'}
   - {name: cooler, env: hic, domain: hic, version_cmd: 'cooler --version', description: '存储与处理稀疏接触矩阵', example: 'cooler info contacts.cool'}
   - {name: hicBuildMatrix, env: hic, package: hicexplorer, domain: hic, version_cmd: 'hicBuildMatrix --version', description: '从成对比对文件构建 Hi-C 矩阵', example: 'hicBuildMatrix --help'}
+  - {name: obabel, env: chem, package: openbabel, domain: chem, version_cmd: 'obabel -V', description: '在 SMILES/SDF/MOL2/PDB/PDBQT 等化学格式间互转', example: 'obabel ligand.sdf -O ligand.pdbqt'}
+  - {name: vina, env: chem, domain: chem, version_cmd: 'vina --version', description: '执行小分子-蛋白 AutoDock Vina 分子对接', example: 'vina --receptor rec.pdbqt --ligand lig.pdbqt --out docked.pdbqt'}
+  - {name: mk_prepare_ligand.py, env: chem, package: meeko, domain: chem, version_cmd: 'mk_prepare_ligand.py --help', description: '使用 Meeko 准备分子对接配体 PDBQT', example: 'mk_prepare_ligand.py -i ligand.sdf -o ligand.pdbqt'}
+  - {name: plip, env: chem, binary_candidates: [plip, plipcmd], domain: chem, version_cmd: 'plip --help', description: '解析蛋白-配体非共价相互作用', example: 'plip -f complex.pdb -x'}
+  - {name: foldseek, env: chem, domain: chem, version_cmd: 'foldseek version', description: '极速搜索与聚类蛋白 3D 结构同源物', example: 'foldseek easy-search query.pdb db result.m8 tmp'}
+  - {name: pymol, env: chem, package: pymol-open-source, domain: chem, version_cmd: 'pymol -cq -e "quit"', description: '无头脚本化渲染蛋白与配体三维结构图', example: 'pymol -cq script.pml'}
+  - {name: gmx, env: chem, package: gromacs, domain: chem, version_cmd: 'gmx --version', description: '运行 GROMACS 分子动力学模拟与轨迹分析', example: 'gmx pdb2gmx -f protein.pdb -o processed.gro'}
+  - {name: bakta, env: bakta, domain: microbe, version_cmd: 'bakta --version', description: '对细菌基因组和质粒执行高精度注释', example: 'bakta --db /refs/db/bakta assembly.fa'}
+  - {name: checkm2, env: checkm2, domain: microbe, version_cmd: 'checkm2 --version', description: '评估宏基因组 MAG 的完整度与污染度', example: 'checkm2 predict --input bins/ --output-directory out/'}
+  - {name: vep, env: vep, package: ensembl-vep, domain: variant, version_cmd: 'vep --help', description: '使用本地缓存通过 Ensembl VEP 注释变异效应', example: 'vep --offline --cache --dir_cache /refs/vep -i in.vcf -o out.vcf'}
+  - {name: filter_vep, env: vep, package: ensembl-vep, domain: variant, version_cmd: 'filter_vep --help', description: '按条件筛选 Ensembl VEP 注释结果', example: 'filter_vep -i out.vcf -o filtered.vcf --filter "IMPACT is HIGH"'}
+  - {name: prokka, env: vep, domain: microbe, version_cmd: 'prokka --version', description: '快速注释原核生物基因组', example: 'prokka --outdir prokka_out assembly.fa'}
+  - {name: configManta.py, env: sv-manta, package: manta, domain: variant, version_cmd: 'configManta.py --version', description: '配置肿瘤/生殖系 Manta 结构变异检出流程', example: 'configManta.py --bam sample.bam --referenceFasta ref.fa --runDir manta_run'}
+  - {name: pyscenic, env: sc-ext, domain: singlecell, version_cmd: 'pyscenic --help', description: '推断单细胞基因调控网络与细胞状态活性（GRNBoost2/ctx/AUCell）', example: 'pyscenic grn expr.loom tfs.txt -o adj.tsv'}
+  - {name: arboreto_with_multiprocessing.py, env: sc-ext, package: pyscenic, domain: singlecell, version_cmd: 'arboreto_with_multiprocessing.py --help', description: '多进程运行 GRNBoost2/GENIE3 基因共表达推断', example: 'arboreto_with_multiprocessing.py expr.tsv tfs.txt -o adj.tsv --num_workers 4'}
+  - {name: airr-tools, env: sc-ext, package: airr, domain: singlecell, version_cmd: 'airr-tools --version', description: '校验与合并 AIRR 免疫组库重排表', example: 'airr-tools validate rearrangement -a repertoire.tsv'}
   - {name: cellpose, env: dl, domain: dl, version_cmd: 'cellpose --help', description: '使用本地模型对显微图像做细胞分割', example: 'cellpose --help'}
   - {name: torchrun, env: dl, package: pytorch, domain: dl, version_cmd: 'torchrun --help', description: '启动 PyTorch 分布式任务', example: 'torchrun --standalone --nproc-per-node=2 train.py'}
   # 共用命令的环境专用版本，用显式 bioenv run 调用。
@@ -173,6 +202,45 @@ python_packages:
     rdkit: rdkit
     openmm: openmm
     rpy2.robjects: rpy2
+    pypdf: pypdf
+    pdfplumber: pdfplumber
+    cairosvg: cairosvg
+    altair: altair
+    matplotlib_venn: matplotlib-venn
+    arviz: arviz
+    faiss: faiss-cpu
+    hmmlearn: hmmlearn
+    pyBigWig: pybigwig
+    pyliftover: pyliftover
+    GEOparse: geoparse
+    biopandas: biopandas
+    cellrank: cellrank
+    pertpy: pertpy
+    tiledbsoma: tiledbsoma-py
+    cellxgene_census: cellxgene-census
+    openslide: openslide-python
+    pytesseract: pytesseract
+    xlrd: xlrd
+  chem:
+    rdkit: rdkit
+    openbabel: openbabel
+    meeko: meeko
+    plip: plip
+    pubchempy: pubchempy
+    descriptastorus: descriptastorus
+  seq:
+    tskit: tskit
+  sc-ext:
+    pyscenic: pyscenic
+    arboreto: arboreto
+    mofapy2: mofapy2
+    harmony: harmony-pytorch
+    airr: airr
+  assay:
+    fcsparser: fcsparser
+    pymzml: pymzml
+    trackpy: trackpy
+    pyms: PyMassSpec
   dl:
     torch: pytorch
     scvi: scvi-tools
@@ -197,6 +265,10 @@ r_packages:
     GO.db: bioconductor-go.db
     org.Hs.eg.db: bioconductor-org.hs.eg.db
     org.Mm.eg.db: bioconductor-org.mm.eg.db
+    Signac: r-signac
+    DEqMS: bioconductor-deqms
+    pwr: r-pwr
+    platetools: r-platetools
   r-legacy:
     BiocManager: r-biocmanager
     Seurat: r-seurat

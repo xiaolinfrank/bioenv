@@ -22,7 +22,7 @@ x-runtime: &runtime
 services:
   bioenv-core:
     <<: *runtime
-    image: ${BIOENV_IMAGE:-bioenv}:${BIOENV_VERSION:-0.3.0}-core
+    image: ${BIOENV_IMAGE:-bioenv}:${BIOENV_VERSION:-0.4.0}-core
   bioenv-full:
     <<: *runtime
-    image: ${BIOENV_IMAGE:-bioenv}:${BIOENV_VERSION:-0.3.0}-full
+    image: ${BIOENV_IMAGE:-bioenv}:${BIOENV_VERSION:-0.4.0}-full
