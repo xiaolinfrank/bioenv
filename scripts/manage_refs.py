@@ -73,29 +73,31 @@ def sha256_file(path: Path) -> str:
 
 
 def curl_fetch_text(url: str, proxy: str | None = None) -> str:
-    cmd = [
-        "curl",
-        "-fsSL",
-        "--http1.1",
-        "--retry",
-        "5",
-        "--retry-all-errors",
-        "--retry-delay",
-        "2",
-        "--connect-timeout",
-        "30",
-        "--max-time",
-        "60",
-        "-A",
-        "Mozilla/5.0 (bioenv-refs-manager/1.0)",
-        url,
-    ]
     env = os.environ.copy()
     if proxy:
         env["https_proxy"] = proxy
         env["http_proxy"] = proxy
-    res = subprocess.run(cmd, env=env, capture_output=True, text=True, check=True)
-    return res.stdout
+    cur_url = url
+    for _ in range(4):
+        cmd = [
+            "curl",
+            "-fsSL",
+            "--http1.1",
+            "--connect-timeout",
+            "30",
+            "--max-time",
+            "60",
+            "-A",
+            "Mozilla/5.0 (bioenv-refs-manager/1.0)",
+            cur_url,
+        ]
+        res = subprocess.run(cmd, env=env, capture_output=True, text=True)
+        if res.returncode == 0:
+            return res.stdout
+        if res.returncode == 35 and cur_url.startswith("https://ftp.ebi.ac.uk/"):
+            cur_url = "http://" + cur_url[len("https://"):]
+        time.sleep(2)
+    raise RuntimeError(f"curl failed fetching {url}: {(res.stderr or '').strip()}")
 
 
 def curl_download(url: str, dest: Path, proxy: str | None = None, log_file: Path | None = None) -> tuple[bool, str]:
@@ -104,30 +106,6 @@ def curl_download(url: str, dest: Path, proxy: str | None = None, log_file: Path
         return True, f"SKIP (exists {human_size(dest.stat().st_size)})"
 
     part = dest.with_name(dest.name + ".part")
-    cmd = [
-        "curl",
-        "-fL",
-        "-C",
-        "-",
-        "--http1.1",
-        "--retry",
-        "8",
-        "--retry-all-errors",
-        "--retry-delay",
-        "3",
-        "--connect-timeout",
-        "30",
-        "--speed-time",
-        "60",
-        "--speed-limit",
-        "1024",
-        "-sS",
-        "-A",
-        "Mozilla/5.0 (bioenv-refs-manager/1.0)",
-        "-o",
-        str(part),
-        url,
-    ]
     env = os.environ.copy()
     if proxy:
         env["https_proxy"] = proxy
@@ -135,22 +113,65 @@ def curl_download(url: str, dest: Path, proxy: str | None = None, log_file: Path
 
     host = urllib.parse.urlparse(url).netloc.lower()
     use_ebi_sem = "ebi.ac.uk" in host
-
+    # Avoid curl's internal --retry with -C - (curl truncates .part on internal retry).
+    # Instead, retry in Python so every attempt resumes from exact bytes on disk.
+    cur_url = url
+    max_attempts = 16
     start = time.monotonic()
+    last_err = "unknown error"
+
     if use_ebi_sem:
         EBI_SEMAPHORE.acquire()
     try:
-        res = subprocess.run(cmd, env=env, capture_output=True, text=True)
-        if res.returncode != 0:
-            err = (res.stderr or "").strip().splitlines()[-1:] or [f"curl rc={res.returncode}"]
-            return False, f"FAIL ({err[0]})"
-        if not part.exists() or part.stat().st_size == 0:
-            return False, "FAIL (empty file)"
-        part.replace(dest)
-        elapsed = max(time.monotonic() - start, 0.01)
-        sz = dest.stat().st_size
-        rate = human_size(int(sz / elapsed))
-        return True, f"OK ({human_size(sz)} in {elapsed:.1f}s, {rate}/s)"
+        for attempt in range(1, max_attempts + 1):
+            # Drop stale 0-byte .part before starting
+            if part.exists() and part.stat().st_size == 0:
+                part.unlink(missing_ok=True)
+            before_size = part.stat().st_size if part.exists() else 0
+            cmd = [
+                "curl",
+                "-fL",
+                "-C",
+                "-",
+                "--http1.1",
+                "--connect-timeout",
+                "30",
+                "--speed-time",
+                "45",
+                "--speed-limit",
+                "1024",
+                "-sS",
+                "-A",
+                "Mozilla/5.0 (bioenv-refs-manager/1.0)",
+                "-o",
+                str(part),
+                cur_url,
+            ]
+            res = subprocess.run(cmd, env=env, capture_output=True, text=True)
+            if res.returncode == 0 and part.exists() and part.stat().st_size > 0:
+                part.replace(dest)
+                elapsed = max(time.monotonic() - start, 0.01)
+                sz = dest.stat().st_size
+                rate = human_size(int(sz / elapsed))
+                return True, f"OK ({human_size(sz)} in {elapsed:.1f}s, {rate}/s)"
+
+            stderr_lines = (res.stderr or "").strip().splitlines()
+            last_err = stderr_lines[-1] if stderr_lines else f"curl rc={res.returncode}"
+            # HTTP 416 often means file is already completely downloaded on disk
+            if res.returncode == 33 or "416" in last_err:
+                if part.exists() and part.stat().st_size > 0:
+                    part.replace(dest)
+                    return True, f"OK ({human_size(dest.stat().st_size)}, resumed complete)"
+            # macOS LibreSSL intermittently drops TLS to ftp.ebi.ac.uk via HTTP proxy; fallback to plain HTTP for EBI FTP
+            if res.returncode == 35 and cur_url.startswith("https://ftp.ebi.ac.uk/"):
+                cur_url = "http://" + cur_url[len("https://"):]
+            after_size = part.stat().st_size if part.exists() else 0
+            # Do not retry hard 404/403 errors
+            if any(code in last_err for code in (" 404", " 403", " 401", "error: 404", "error: 403")):
+                break
+            sleep_s = 2 if after_size > before_size else min(3 * attempt, 20)
+            time.sleep(sleep_s)
+        return False, f"FAIL ({last_err})"
     finally:
         if use_ebi_sem:
             EBI_SEMAPHORE.release()
@@ -207,7 +228,7 @@ def write_checksums(ds_dir: Path) -> int:
     for p in sorted(ds_dir.rglob("*")):
         if not p.is_file():
             continue
-        if p.name in ("SHA256SUMS", "README.md", "HOW_TO_DOWNLOAD.md", ".DS_Store") or p.name.endswith(".part"):
+        if p.name in ("SHA256SUMS", "README.md", "HOW_TO_DOWNLOAD.md", "HOW_TO_BUILD.md", ".DS_Store") or p.name.endswith(".part"):
             continue
         rel = p.relative_to(ds_dir).as_posix()
         entries.append((sha256_file(p), rel))
@@ -225,7 +246,7 @@ def dir_stats(ds_dir: Path) -> tuple[int, int]:
     for p in ds_dir.rglob("*"):
         if not p.is_file():
             continue
-        if p.name in ("SHA256SUMS", "README.md", "HOW_TO_DOWNLOAD.md", ".DS_Store") or p.name.endswith(".part"):
+        if p.name in ("SHA256SUMS", "README.md", "HOW_TO_DOWNLOAD.md", "HOW_TO_BUILD.md", ".DS_Store") or p.name.endswith(".part"):
             continue
         count += 1
         total_bytes += p.stat().st_size
@@ -510,7 +531,9 @@ def cmd_download(args: argparse.Namespace, catalog: dict[str, Any]) -> int:
             return rel, ok, detail
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as ex:
-            for rel, ok, detail in ex.map(_worker, file_pairs):
+            futs = {ex.submit(_worker, pair): pair for pair in file_pairs}
+            for fut in concurrent.futures.as_completed(futs):
+                rel, ok, detail = fut.result()
                 log(f"  [{ds_id}] {rel}: {detail}", log_file)
                 if not ok:
                     ds_failed += 1
