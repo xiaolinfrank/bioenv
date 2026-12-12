@@ -1,0 +1,558 @@
+schema_version: 1
+usage_scope: academic
+description: >-
+  生物信息通用参考数据库分层维护清单（面向学术科研与 AI 药研智能体）。
+  与 bioenv 容器 /refs:ro 挂载及 bioenv refs --json 契约保持兼容。
+
+tiers:
+  tier0:
+    dir: tier0_基础高频库
+    title: Tier 0｜基础高频参考库（约 25–35 GB）
+    summary: 人/鼠原始序列与注释、全套学术通路与基因集（含 MSigDB 全量）、单细胞与表观注释、临床变异（ClinVar/CIViC/AlphaMissense）、蛋白与药研轻量库（Swiss-Prot/Pfam/Rfam/STRING/ChEMBL 37/ClinPGx/AlphaFold v6 人鼠）、SILVA 138.2 与 BUSCO odb12。
+  tier1:
+    dir: tier1_NGS索引与变异基线
+    title: Tier 1｜人/鼠 NGS 全栈索引与 GATK 变异基线（约 170–210 GB）
+    summary: GATK hg38 Resource Bundle（含 Somatic PoN/gnomAD）、1000 Genomes GRCh38 PLINK2 面板、旧版 hg19/mm10 原始序列，以及基于 Tier 0 GENCODE v50/vM39 在 bioenv 容器内本地构建的 STAR/Salmon/BWA/BWA-MEM2/Bowtie2/HISAT2/Bismark/Chromap 全套索引。
+  tier2:
+    dir: tier2_药研数据湖与专业组学
+    title: Tier 2｜药研大数据湖与专业组学扩展库（约 180–280 GB）
+    summary: Biomni Data Lake（76 文件）、Open Targets Platform（Parquet）、Kraken2/Bracken PlusPF-16、MetaPhlAn 4、HUMAnN、UniRef50、T2T-CHM13v2.0、常见模式生物、snpEff/VEP/HOMER/dbNSFP-a 学术版，以及需免费学术账号注册的 COSMIC/DrugBank/OncoKB/DepMap 归档位。
+  tier3:
+    dir: tier3_TB级全量参考库
+    title: Tier 3｜TB 级全量参考库（约 700 GB – 2+ TB）
+    summary: Kraken2 完整 PlusPF（116 GB 索引）、NCBI core_nt（~400 GB）、NCBI ClusteredNR（~300 GB）、UniRef90（~85 GB）、gnomAD v4.1 按染色体按需库。
+
+datasets:
+  # ============================================================ Tier 0: 基础高频库
+  GRCh38_gencode_v50:
+    tier: tier0
+    path: tier0_基础高频库/genomes/GRCh38/gencode.v50/
+    version: GRCh38.p14 / GENCODE v50 (Ensembl 116)
+    organism: Homo sapiens
+    chr_style: ucsc_chr
+    license: Public Domain / Open
+    mode: direct
+    source: https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_human/release_50/
+    tools: [samtools, bedtools, featureCounts, gffread, STAR, salmon, bwa, bwa-mem2]
+    notes: 人类主参考基因组与 GENCODE v50 注释（primary_assembly，UCSC chr 前缀）。
+    files:
+      - name: fasta/GRCh38.primary_assembly.genome.fa.gz
+        url: https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_human/release_50/GRCh38.primary_assembly.genome.fa.gz
+      - name: gtf/gencode.v50.primary_assembly.annotation.gtf.gz
+        url: https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_human/release_50/gencode.v50.primary_assembly.annotation.gtf.gz
+      - name: fasta/gencode.v50.transcripts.fa.gz
+        url: https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_human/release_50/gencode.v50.transcripts.fa.gz
+      - name: MD5SUMS
+        url: https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_human/release_50/MD5SUMS
+
+  GRCm39_gencode_vM39:
+    tier: tier0
+    path: tier0_基础高频库/genomes/GRCm39/gencode.vM39/
+    version: GRCm39 / GENCODE vM39 (Ensembl 116)
+    organism: Mus musculus
+    chr_style: ucsc_chr
+    license: Public Domain / Open
+    mode: direct
+    source: https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_mouse/release_M39/
+    tools: [samtools, bedtools, featureCounts, gffread, STAR, salmon, bwa, bwa-mem2]
+    notes: 小鼠主参考基因组与 GENCODE vM39 注释（primary_assembly，UCSC chr 前缀）。
+    files:
+      - name: fasta/GRCm39.primary_assembly.genome.fa.gz
+        url: https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_mouse/release_M39/GRCm39.primary_assembly.genome.fa.gz
+      - name: gtf/gencode.vM39.primary_assembly.annotation.gtf.gz
+        url: https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_mouse/release_M39/gencode.vM39.primary_assembly.annotation.gtf.gz
+      - name: fasta/gencode.vM39.transcripts.fa.gz
+        url: https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_mouse/release_M39/gencode.vM39.transcripts.fa.gz
+      - name: MD5SUMS
+        url: https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_mouse/release_M39/MD5SUMS
+
+  MSigDB_v2026_2:
+    tier: tier0
+    path: tier0_基础高频库/pathways/msigdb/v2026.2/
+    version: v2026.2 (Hs + Mm 全集)
+    organism: Homo sapiens; Mus musculus
+    license: CC BY 4.0 (含学术用途 KEGG_LEGACY)
+    mode: direct
+    source: https://data.broadinstitute.org/gsea-msigdb/msigdb/release/
+    tools: [fgsea, clusterProfiler, gseapy, GSVA]
+    notes: MSigDB v2026.2 人（>35,000 基因集）与鼠（>23,000 基因集）全量本地离线包及汇总 GMT。
+    files:
+      - name: msigdb_v2026.2.Hs_files_to_download_locally.zip
+        url: https://data.broadinstitute.org/gsea-msigdb/msigdb/release/2026.2.Hs/msigdb_v2026.2.Hs_files_to_download_locally.zip
+      - name: msigdb.v2026.2.Hs.symbols.gmt
+        url: https://data.broadinstitute.org/gsea-msigdb/msigdb/release/2026.2.Hs/msigdb.v2026.2.Hs.symbols.gmt
+      - name: msigdb.v2026.2.Hs.entrez.gmt
+        url: https://data.broadinstitute.org/gsea-msigdb/msigdb/release/2026.2.Hs/msigdb.v2026.2.Hs.entrez.gmt
+      - name: msigdb_v2026.2.Mm_files_to_download_locally.zip
+        url: https://data.broadinstitute.org/gsea-msigdb/msigdb/release/2026.2.Mm/msigdb_v2026.2.Mm_files_to_download_locally.zip
+      - name: msigdb.v2026.2.Mm.symbols.gmt
+        url: https://data.broadinstitute.org/gsea-msigdb/msigdb/release/2026.2.Mm/msigdb.v2026.2.Mm.symbols.gmt
+      - name: msigdb.v2026.2.Mm.entrez.gmt
+        url: https://data.broadinstitute.org/gsea-msigdb/msigdb/release/2026.2.Mm/msigdb.v2026.2.Mm.entrez.gmt
+
+  Pathways_Open:
+    tier: tier0
+    path: tier0_基础高频库/pathways/open_pathways/
+    version: 2026-12 snapshot
+    organism: Homo sapiens; Mus musculus
+    license: CC0 / CC BY 4.0
+    mode: direct
+    source: https://reactome.org/ & https://data.wikipathways.org/ & https://geneontology.org/
+    tools: [clusterProfiler, fgsea, gseapy, python, Rscript]
+    notes: Reactome GMT、WikiPathways 人/鼠 GMT、Gene Ontology go-basic.obo 及人/鼠 GAF。
+    files:
+      - name: reactome/ReactomePathways.gmt.zip
+        url: https://reactome.org/download/current/ReactomePathways.gmt.zip
+      - name: wikipathways/wikipathways-20261211-gmt-Homo_sapiens.gmt
+        url: https://data.wikipathways.org/current/gmt/wikipathways-20261211-gmt-Homo_sapiens.gmt
+      - name: wikipathways/wikipathways-20261211-gmt-Mus_musculus.gmt
+        url: https://data.wikipathways.org/current/gmt/wikipathways-20261211-gmt-Mus_musculus.gmt
+      - name: go/go-basic.obo
+        url: https://purl.obolibrary.org/obo/go/go-basic.obo
+      - name: go/goa_human.gaf.gz
+        url: https://current.geneontology.org/annotations/goa_human.gaf.gz
+      - name: go/mgi.gaf.gz
+        url: https://current.geneontology.org/annotations/mgi.gaf.gz
+
+  Epigenomics_Core:
+    tier: tier0
+    path: tier0_基础高频库/epigenomics/core/
+    version: ENCODE Blacklist v2 + JASPAR 2026 + UCSC liftOver/tracks
+    organism: Homo sapiens; Mus musculus
+    license: CC0 / CC BY 4.0 / UCSC Open
+    mode: direct
+    source: https://github.com/Boyle-Lab/Blacklist & https://jaspar.elixir.no/ & https://hgdownload.soe.ucsc.edu/
+    tools: [macs3, deepTools, liftOver, bedtools, HOMER, cnvkit.py, ChIPseeker]
+    notes: ENCODE 黑名单、UCSC liftOver chain（hg19↔hg38、mm10↔mm39、hg38→hs1）、JASPAR 2026 CORE motif 及 UCSC cytoBand/CpG 轨道。
+    files:
+      - name: blacklist/hg38-blacklist.v2.bed.gz
+        url: https://raw.githubusercontent.com/Boyle-Lab/Blacklist/master/lists/hg38-blacklist.v2.bed.gz
+      - name: blacklist/hg19-blacklist.v2.bed.gz
+        url: https://raw.githubusercontent.com/Boyle-Lab/Blacklist/master/lists/hg19-blacklist.v2.bed.gz
+      - name: blacklist/mm10-blacklist.v2.bed.gz
+        url: https://raw.githubusercontent.com/Boyle-Lab/Blacklist/master/lists/mm10-blacklist.v2.bed.gz
+      - name: liftover/hg19ToHg38.over.chain.gz
+        url: https://hgdownload.soe.ucsc.edu/goldenPath/hg19/liftOver/hg19ToHg38.over.chain.gz
+      - name: liftover/hg38ToHg19.over.chain.gz
+        url: https://hgdownload.soe.ucsc.edu/goldenPath/hg38/liftOver/hg38ToHg19.over.chain.gz
+      - name: liftover/mm10ToMm39.over.chain.gz
+        url: https://hgdownload.soe.ucsc.edu/goldenPath/mm10/liftOver/mm10ToMm39.over.chain.gz
+      - name: liftover/mm39ToMm10.over.chain.gz
+        url: https://hgdownload.soe.ucsc.edu/goldenPath/mm39/liftOver/mm39ToMm10.over.chain.gz
+      - name: liftover/hg38ToHs1.over.chain.gz
+        url: https://hgdownload.soe.ucsc.edu/goldenPath/hg38/liftOver/hg38ToHs1.over.chain.gz
+      - name: jaspar2026/JASPAR2026_CORE_non-redundant_pfms_meme.txt
+        url: https://jaspar.elixir.no/download/data/2026/CORE/JASPAR2026_CORE_non-redundant_pfms_meme.txt
+      - name: jaspar2026/JASPAR2026_CORE_non-redundant_pfms_jaspar.txt
+        url: https://jaspar.elixir.no/download/data/2026/CORE/JASPAR2026_CORE_non-redundant_pfms_jaspar.txt
+      - name: ucsc/hg38_cytoBand.txt.gz
+        url: https://hgdownload.soe.ucsc.edu/goldenPath/hg38/database/cytoBand.txt.gz
+      - name: ucsc/hg38_cpgIslandExt.txt.gz
+        url: https://hgdownload.soe.ucsc.edu/goldenPath/hg38/database/cpgIslandExt.txt.gz
+      - name: ucsc/mm39_cytoBand.txt.gz
+        url: https://hgdownload.soe.ucsc.edu/goldenPath/mm39/database/cytoBand.txt.gz
+      - name: ucsc/mm39_cpgIslandExt.txt.gz
+        url: https://hgdownload.soe.ucsc.edu/goldenPath/mm39/database/cpgIslandExt.txt.gz
+
+  SingleCell_CellTypist:
+    tier: tier0
+    path: tier0_基础高频库/singlecell/celltypist/
+    version: latest (61 pre-trained models)
+    organism: Homo sapiens; Mus musculus
+    license: MIT
+    mode: celltypist_index
+    index_url: https://celltypist.cog.sanger.ac.uk/models/models.json
+    source: https://www.celltypist.org/models
+    tools: [scanpy, python]
+    notes: 自动解析 CellTypist 官方 models.json 并下载全部预训练单细胞注释模型（.pkl，约 2 GB）。
+
+  SingleCell_Markers:
+    tier: tier0
+    path: tier0_基础高频库/singlecell/markers/
+    version: PanglaoDB 2020-03-27 + CellMarker 2.0 (按可用性)
+    organism: Homo sapiens; Mus musculus
+    license: CC BY 4.0
+    mode: direct
+    source: https://panglaodb.se/ & http://bio-bigdata.hrbmu.edu.cn/CellMarker/
+    tools: [scanpy, Seurat, python, Rscript]
+    notes: 单细胞 Marker 注释基线表；CellMarker 2.0 官方站点若临时不可达，可按同目录说明补齐。
+    files:
+      - name: PanglaoDB_markers_27_Mar_2020.tsv.gz
+        url: https://panglaodb.se/markers/PanglaoDB_markers_27_Mar_2020.tsv.gz
+
+  Variants_Clinical_Core:
+    tier: tier0
+    path: tier0_基础高频库/variants/clinical_core/
+    version: ClinVar latest + CIViC nightly + AlphaMissense + gnomAD v4.1 constraint
+    organism: Homo sapiens
+    license: Public Domain / CC0 / CC BY 4.0 / MIT
+    mode: direct
+    source: https://ftp.ncbi.nlm.nih.gov/pub/clinvar/ & https://civicdb.org/ & https://storage.googleapis.com/dm_alphamissense/
+    tools: [bcftools, snpEff, python, Rscript]
+    notes: 临床变异致病性注释核心四件套（ClinVar GRCh38/37 + variant_summary、CIViC、AlphaMissense hg38/19/aa、gnomAD v4.1 基因约束表）。
+    files:
+      - name: clinvar/GRCh38/clinvar.vcf.gz
+        url: https://ftp.ncbi.nlm.nih.gov/pub/clinvar/vcf_GRCh38/clinvar.vcf.gz
+      - name: clinvar/GRCh38/clinvar.vcf.gz.tbi
+        url: https://ftp.ncbi.nlm.nih.gov/pub/clinvar/vcf_GRCh38/clinvar.vcf.gz.tbi
+      - name: clinvar/GRCh37/clinvar.vcf.gz
+        url: https://ftp.ncbi.nlm.nih.gov/pub/clinvar/vcf_GRCh37/clinvar.vcf.gz
+      - name: clinvar/GRCh37/clinvar.vcf.gz.tbi
+        url: https://ftp.ncbi.nlm.nih.gov/pub/clinvar/vcf_GRCh37/clinvar.vcf.gz.tbi
+      - name: clinvar/variant_summary.txt.gz
+        url: https://ftp.ncbi.nlm.nih.gov/pub/clinvar/tab_delimited/variant_summary.txt.gz
+      - name: civic/nightly-ClinicalEvidenceSummaries.tsv
+        url: https://civicdb.org/downloads/nightly/nightly-ClinicalEvidenceSummaries.tsv
+      - name: civic/nightly-VariantSummaries.tsv
+        url: https://civicdb.org/downloads/nightly/nightly-VariantSummaries.tsv
+      - name: alphamissense/AlphaMissense_hg38.tsv.gz
+        url: https://storage.googleapis.com/dm_alphamissense/AlphaMissense_hg38.tsv.gz
+      - name: alphamissense/AlphaMissense_hg19.tsv.gz
+        url: https://storage.googleapis.com/dm_alphamissense/AlphaMissense_hg19.tsv.gz
+      - name: alphamissense/AlphaMissense_aa_substitutions.tsv.gz
+        url: https://storage.googleapis.com/dm_alphamissense/AlphaMissense_aa_substitutions.tsv.gz
+      - name: gnomad/gnomad.v4.1.constraint_metrics.tsv
+        url: https://storage.googleapis.com/gcp-public-data--gnomad/release/4.1/constraint/gnomad.v4.1.constraint_metrics.tsv
+
+  Protein_Core:
+    tier: tier0
+    path: tier0_基础高频库/protein/core/
+    version: UniProt Swiss-Prot current + Pfam-A + Rfam + STRING v12.0
+    organism: Multi-species / Homo sapiens / Mus musculus
+    license: CC BY 4.0 / CC0
+    mode: direct
+    source: https://www.uniprot.org/ & https://www.ebi.ac.uk/interpro/ & https://string-db.org/
+    tools: [blastp, diamond, mmseqs, hmmsearch, python, Rscript]
+    notes: 人工审校 Swiss-Prot 蛋白全库、Pfam-A 结构域 HMM、Rfam 协方差模型、STRING v12.0 人/鼠互作网络。
+    files:
+      - name: swissprot/uniprot_sprot.fasta.gz
+        url: https://ftp.uniprot.org/pub/databases/uniprot/current_release/knowledgebase/complete/uniprot_sprot.fasta.gz
+      - name: pfam/Pfam-A.hmm.gz
+        url: https://ftp.ebi.ac.uk/pub/databases/Pfam/current_release/Pfam-A.hmm.gz
+      - name: rfam/Rfam.cm.gz
+        url: https://ftp.ebi.ac.uk/pub/databases/Rfam/CURRENT/Rfam.cm.gz
+      - name: string_v12/9606.protein.links.v12.0.txt.gz
+        url: https://stringdb-downloads.org/download/protein.links.v12.0/9606.protein.links.v12.0.txt.gz
+      - name: string_v12/9606.protein.info.v12.0.txt.gz
+        url: https://stringdb-downloads.org/download/protein.info.v12.0/9606.protein.info.v12.0.txt.gz
+      - name: string_v12/10090.protein.links.v12.0.txt.gz
+        url: https://stringdb-downloads.org/download/protein.links.v12.0/10090.protein.links.v12.0.txt.gz
+      - name: string_v12/10090.protein.info.v12.0.txt.gz
+        url: https://stringdb-downloads.org/download/protein.info.v12.0/10090.protein.info.v12.0.txt.gz
+
+  Pharma_ChEMBL37:
+    tier: tier0
+    path: tier0_基础高频库/pharma/chembl37/
+    version: ChEMBL 37 (2026-05)
+    organism: Multi-species
+    license: CC BY-SA 3.0
+    mode: direct
+    source: https://ftp.ebi.ac.uk/pub/databases/chembl/ChEMBLdb/latest/
+    tools: [rdkit, python, duckdb]
+    notes: ChEMBL 37 SQLite 离线单库（压缩包约 5.8 GB），支持化合物活性、靶点与 SAR 离线检索。
+    files:
+      - name: chembl_37_sqlite.tar.gz
+        url: https://ftp.ebi.ac.uk/pub/databases/chembl/ChEMBLdb/latest/chembl_37_sqlite.tar.gz
+
+  Pharma_ClinPGx:
+    tier: tier0
+    path: tier0_基础高频库/pharma/clinpgx/
+    version: latest (原 PharmGKB + CPIC + PharmCAT)
+    organism: Homo sapiens
+    license: CC BY-SA 4.0
+    mode: direct
+    source: https://www.clinpgx.org/downloads
+    tools: [python, Rscript]
+    notes: 药物基因组学临床注释、药物/基因字典与基因-药物关系表。
+    files:
+      - name: annotations.zip
+        url: https://s3.pgkb.org/data/annotations.zip
+      - name: clinicalVariants.zip
+        url: https://s3.pgkb.org/data/clinicalVariants.zip
+      - name: drugs.zip
+        url: https://s3.pgkb.org/data/drugs.zip
+      - name: genes.zip
+        url: https://s3.pgkb.org/data/genes.zip
+      - name: relationships.zip
+        url: https://s3.pgkb.org/data/relationships.zip
+
+  AlphaFold_Proteomes_v6:
+    tier: tier0
+    path: tier0_基础高频库/pharma/alphafold_proteomes_v6/
+    version: AlphaFold DB v6 (Human + Mouse)
+    organism: Homo sapiens; Mus musculus
+    license: CC BY 4.0
+    mode: direct
+    source: https://ftp.ebi.ac.uk/pub/databases/alphafold/latest/
+    tools: [biotite, openmm, pdbfixer, mdtraj]
+    notes: AlphaFold DB v6 人类（UP000005640）与小鼠（UP000000589）完整蛋白组预测 3D 结构包。
+    files:
+      - name: UP000005640_9606_HUMAN_v6.tar
+        url: https://ftp.ebi.ac.uk/pub/databases/alphafold/latest/UP000005640_9606_HUMAN_v6.tar
+      - name: UP000000589_10090_MOUSE_v6.tar
+        url: https://ftp.ebi.ac.uk/pub/databases/alphafold/latest/UP000000589_10090_MOUSE_v6.tar
+
+  Microbiome_SILVA_BUSCO:
+    tier: tier0
+    path: tier0_基础高频库/microbiome/silva_busco/
+    version: SILVA 138.2 (DADA2) + BUSCO odb12 (2026-05-22)
+    organism: Multi-species
+    license: CC BY 4.0 / Open
+    mode: direct
+    source: https://zenodo.org/records/14169026 & https://busco-data.ezlab.org/v5/data/lineages/
+    tools: [dada2, phyloseq, busco]
+    notes: DADA2 16S rRNA 物种分类训练集与 BUSCO odb12 5 大核心谱系离线库。
+    files:
+      - name: silva138.2/silva_nr99_v138.2_toGenus_trainset.fa.gz
+        url: https://zenodo.org/api/records/14169026/files/silva_nr99_v138.2_toGenus_trainset.fa.gz/content
+      - name: silva138.2/silva_v138.2_assignSpecies.fa.gz
+        url: https://zenodo.org/api/records/14169026/files/silva_v138.2_assignSpecies.fa.gz/content
+      - name: busco_odb12/bacteria_odb12.2026-05-22.tar.gz
+        url: https://busco-data.ezlab.org/v5/data/lineages/bacteria_odb12.2026-05-22.tar.gz
+      - name: busco_odb12/eukaryota_odb12.2026-05-22.tar.gz
+        url: https://busco-data.ezlab.org/v5/data/lineages/eukaryota_odb12.2026-05-22.tar.gz
+      - name: busco_odb12/fungi_odb12.2026-05-22.tar.gz
+        url: https://busco-data.ezlab.org/v5/data/lineages/fungi_odb12.2026-05-22.tar.gz
+      - name: busco_odb12/mammalia_odb12.2026-05-22.tar.gz
+        url: https://busco-data.ezlab.org/v5/data/lineages/mammalia_odb12.2026-05-22.tar.gz
+      - name: busco_odb12/vertebrata_odb12.2026-05-22.tar.gz
+        url: https://busco-data.ezlab.org/v5/data/lineages/vertebrata_odb12.2026-05-22.tar.gz
+
+  # ============================================================ Tier 1: NGS 索引与变异基线
+  GATK_hg38_Bundle:
+    tier: tier1
+    path: tier1_NGS索引与变异基线/gatk/hg38/
+    version: Broad hg38/v0 + somatic-hg38
+    organism: Homo sapiens
+    chr_style: ucsc_chr
+    license: Open (Broad Institute)
+    mode: direct
+    source: https://console.cloud.google.com/storage/browser/gcp-public-data--broad-references/hg38/v0
+    tools: [gatk, picard-gatk, bcftools]
+    notes: GATK4 生殖系（BQSR/VQSR）与体细胞（Mutect2 PoN + af-only-gnomAD + Contamination）标准参考集（约 14 GB）。
+    files:
+      - name: Homo_sapiens_assembly38.dbsnp138.vcf
+        url: https://storage.googleapis.com/gcp-public-data--broad-references/hg38/v0/Homo_sapiens_assembly38.dbsnp138.vcf
+      - name: Homo_sapiens_assembly38.dbsnp138.vcf.idx
+        url: https://storage.googleapis.com/gcp-public-data--broad-references/hg38/v0/Homo_sapiens_assembly38.dbsnp138.vcf.idx
+      - name: Mills_and_1000G_gold_standard.indels.hg38.vcf.gz
+        url: https://storage.googleapis.com/gcp-public-data--broad-references/hg38/v0/Mills_and_1000G_gold_standard.indels.hg38.vcf.gz
+      - name: Mills_and_1000G_gold_standard.indels.hg38.vcf.gz.tbi
+        url: https://storage.googleapis.com/gcp-public-data--broad-references/hg38/v0/Mills_and_1000G_gold_standard.indels.hg38.vcf.gz.tbi
+      - name: Homo_sapiens_assembly38.known_indels.vcf.gz
+        url: https://storage.googleapis.com/gcp-public-data--broad-references/hg38/v0/Homo_sapiens_assembly38.known_indels.vcf.gz
+      - name: Homo_sapiens_assembly38.known_indels.vcf.gz.tbi
+        url: https://storage.googleapis.com/gcp-public-data--broad-references/hg38/v0/Homo_sapiens_assembly38.known_indels.vcf.gz.tbi
+      - name: hapmap_3.3.hg38.vcf.gz
+        url: https://storage.googleapis.com/gcp-public-data--broad-references/hg38/v0/hapmap_3.3.hg38.vcf.gz
+      - name: hapmap_3.3.hg38.vcf.gz.tbi
+        url: https://storage.googleapis.com/gcp-public-data--broad-references/hg38/v0/hapmap_3.3.hg38.vcf.gz.tbi
+      - name: 1000G_omni2.5.hg38.vcf.gz
+        url: https://storage.googleapis.com/gcp-public-data--broad-references/hg38/v0/1000G_omni2.5.hg38.vcf.gz
+      - name: 1000G_omni2.5.hg38.vcf.gz.tbi
+        url: https://storage.googleapis.com/gcp-public-data--broad-references/hg38/v0/1000G_omni2.5.hg38.vcf.gz.tbi
+      - name: somatic/af-only-gnomad.hg38.vcf.gz
+        url: https://storage.googleapis.com/gatk-best-practices/somatic-hg38/af-only-gnomad.hg38.vcf.gz
+      - name: somatic/af-only-gnomad.hg38.vcf.gz.tbi
+        url: https://storage.googleapis.com/gatk-best-practices/somatic-hg38/af-only-gnomad.hg38.vcf.gz.tbi
+      - name: somatic/1000g_pon.hg38.vcf.gz
+        url: https://storage.googleapis.com/gatk-best-practices/somatic-hg38/1000g_pon.hg38.vcf.gz
+      - name: somatic/1000g_pon.hg38.vcf.gz.tbi
+        url: https://storage.googleapis.com/gatk-best-practices/somatic-hg38/1000g_pon.hg38.vcf.gz.tbi
+      - name: somatic/small_exac_common_3.hg38.vcf.gz
+        url: https://storage.googleapis.com/gatk-best-practices/somatic-hg38/small_exac_common_3.hg38.vcf.gz
+      - name: somatic/small_exac_common_3.hg38.vcf.gz.tbi
+        url: https://storage.googleapis.com/gatk-best-practices/somatic-hg38/small_exac_common_3.hg38.vcf.gz.tbi
+
+  PopGen_1000G_GRCh38_PLINK2:
+    tier: tier1
+    path: tier1_NGS索引与变异基线/popgen/1000g_grch38_plink2/
+    version: 1000 Genomes Phase 3 GRCh38 (PLINK2 official)
+    organism: Homo sapiens
+    license: Open (IGSR / PLINK2)
+    mode: direct
+    source: https://www.cog-genomics.org/plink/2.0/resources
+    tools: [plink2, plink]
+    notes: PLINK2 官方提供的 1000G GRCh38 压缩基因型参考面板（约 3.5 GB），用于 LD、PCA 与 GWAS 质控。
+    files:
+      - name: all_hg38.pgen.zst
+        url: https://www.dropbox.com/s/j72j6uciq5zuzii/all_hg38.pgen.zst?dl=1
+      - name: all_hg38_rs.pvar.zst
+        url: https://www.dropbox.com/scl/fi/fn0bcm5oseyuawxfvkcpb/all_hg38_rs.pvar.zst?rlkey=przncwb78rhz4g4ukovocdxaz&dl=1
+
+  Genomes_Legacy_hg19_mm10:
+    tier: tier1
+    path: tier1_NGS索引与变异基线/genomes/legacy_hg19_mm10/
+    version: GENCODE v19 (GRCh37) + vM25 (GRCm38)
+    organism: Homo sapiens; Mus musculus
+    chr_style: ucsc_chr
+    license: Public Domain / Open
+    mode: direct
+    source: https://www.gencodegenes.org/
+    tools: [samtools, bedtools, liftOver]
+    notes: 历史课题与 TCGA 老版本数据兼容用原始 FASTA 与 GTF。
+    files:
+      - name: GRCh37/GRCh37.p13.genome.fa.gz
+        url: https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_human/release_19/GRCh37.p13.genome.fa.gz
+      - name: GRCh37/gencode.v19.annotation.gtf.gz
+        url: https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_human/release_19/gencode.v19.annotation.gtf.gz
+      - name: GRCm38/GRCm38.primary_assembly.genome.fa.gz
+        url: https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_mouse/release_M25/GRCm38.primary_assembly.genome.fa.gz
+      - name: GRCm38/gencode.vM25.primary_assembly.annotation.gtf.gz
+        url: https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_mouse/release_M25/gencode.vM25.primary_assembly.annotation.gtf.gz
+
+  GRCh38_GRCm39_Aligner_Indexes:
+    tier: tier1
+    path: tier1_NGS索引与变异基线/genomes/indexes/
+    version: built-by-bioenv-0.3.0
+    organism: Homo sapiens; Mus musculus
+    chr_style: ucsc_chr
+    license: Derived from GENCODE v50 / vM39
+    mode: local_build
+    source: Local build using bioenv:0.3.0-full on Linux compute node
+    tools: [STAR, salmon, bwa, bwa-mem2, bowtie2, hisat2, bismark, chromap, minimap2]
+    notes: 须在 Linux 计算节点调用 bioenv:0.3.0-full 容器基于 Tier 0 GENCODE v50/vM39 原始序列构建，确保 STAR 2.7.11b 与 Salmon 1.10.3 索引版本严格匹配（总计约 165 GB）。
+
+  # ============================================================ Tier 2: 药研数据湖与专业组学
+  Biomni_Data_Lake:
+    tier: tier2
+    path: tier2_药研数据湖与专业组学/biomni_datalake/
+    version: snap-stanford/Biomni main (76 files)
+    organism: Multi-species / Homo sapiens
+    license: Academic Research (mixed upstream biomedical datasets)
+    mode: biomni_list
+    base_url: https://biomni-release.s3.amazonaws.com/data_lake/
+    file_list: refs-catalog/biomni_datalake_files.txt
+    source: https://github.com/snap-stanford/Biomni
+    tools: [python, Rscript, duckdb]
+    notes: Stanford Biomni 官方 76 个核心 Parquet/TSV/PKL 数据湖文件（约 11 GB），覆盖 BindingDB、DepMap、Broad Repurposing Hub、PPI、GWAS、CRISPR、TxGNN 等。
+
+  Kraken2_PlusPF_16GB:
+    tier: tier2
+    path: tier2_药研数据湖与专业组学/microbiome/kraken2_pluspf16/
+    version: k2_pluspf_16gb_20250402
+    organism: Archaea; Bacteria; Viral; Plasmid; Human; Protozoa; Fungi
+    license: Public Domain (RefSeq / Ben Langmead Lab)
+    mode: direct
+    source: https://benlangmead.github.io/aws-indexes/k2
+    tools: [kraken2, bracken]
+    notes: 16 GB 内存友好版 Kraken2/Bracken 预建索引（压缩包 ~11 GB，解压 ~15 GB），30 GB 内存服务器即可运行。
+    files:
+      - name: k2_pluspf_16gb_20250402.tar.gz
+        url: https://genome-idx.s3.amazonaws.com/kraken/k2_pluspf_16gb_20250402.tar.gz
+
+  OpenTargets_Platform_Parquet:
+    tier: tier2
+    path: tier2_药研数据湖与专业组学/pharma/opentargets_latest/
+    version: latest (EBI FTP Parquet core tables)
+    organism: Homo sapiens
+    license: Apache 2.0 / CC0
+    mode: opentargets_ftp
+    base_url: https://ftp.ebi.ac.uk/pub/databases/opentargets/platform/latest/output/
+    tables:
+      - target
+      - disease
+      - drug_molecule
+      - drug_mechanism_of_action
+      - known_drug
+      - association_overall_direct
+      - association_by_datasource_direct
+      - association_by_datatype_direct
+      - baseline_expression
+      - interaction
+    source: https://platform.opentargets.org/downloads
+    tools: [duckdb, polars, pyarrow, python]
+    notes: Open Targets 核心靶点-疾病-药物-证据 Parquet 表（可直接由 DuckDB 离线秒级查询）。
+
+  UniRef50:
+    tier: tier2
+    path: tier2_药研数据湖与专业组学/protein/uniref50/
+    version: current_release
+    organism: Multi-species
+    license: CC BY 4.0
+    mode: direct
+    source: https://ftp.uniprot.org/pub/databases/uniprot/uniref/uniref50/
+    tools: [diamond, mmseqs, blastp]
+    notes: 50% 一致性聚类蛋白参考库（压缩包约 11.5 GB），兼顾远源搜索覆盖度与存储体积。
+    files:
+      - name: uniref50.fasta.gz
+        url: https://ftp.uniprot.org/pub/databases/uniprot/uniref/uniref50/uniref50.fasta.gz
+
+  T2T_CHM13v2:
+    tier: tier2
+    path: tier2_药研数据湖与专业组学/genomes/T2T-CHM13v2.0/
+    version: T2T-CHM13v2.0 (hs1 / GCF_009914755.1)
+    organism: Homo sapiens
+    chr_style: ucsc_chr
+    license: Public Domain
+    mode: direct
+    source: https://hgdownload.soe.ucsc.edu/goldenPath/hs1/bigZips/
+    tools: [minimap2, sniffles, samtools]
+    notes: 人类端粒到端粒完整参考基因组（UCSC hs1 命名）及染色体长度表。
+    files:
+      - name: hs1.fa.gz
+        url: https://hgdownload.soe.ucsc.edu/goldenPath/hs1/bigZips/hs1.fa.gz
+      - name: hs1.chrom.sizes
+        url: https://hgdownload.soe.ucsc.edu/goldenPath/hs1/bigZips/hs1.chrom.sizes
+
+  ToolCLI_Metagenome_Annotation:
+    tier: tier2
+    path: tier2_药研数据湖与专业组学/tool_cli_dbs/
+    version: tool-managed
+    organism: Multi-species
+    license: Academic / Open
+    mode: tool_cli
+    source: snpEff / MetaPhlAn 4 / HUMAnN / HOMER / Ensembl VEP / dbNSFP-a
+    tools: [snpEff, metaphlan, humann, findMotifsGenome.pl]
+    notes: 建议在 Linux 计算节点运行 bioenv 容器自带 CLI 拉取：snpEff download GRCh38.p14 & GRCm39、metaphlan --install、humann_databases --download、configureHomer.pl -install hg38/mm39。
+
+  Academic_Registration_Vault:
+    tier: tier2
+    path: tier2_药研数据湖与专业组学/academic_registered/
+    version: manual-academic-drop
+    organism: Homo sapiens
+    license: Free for Academic Use (Registration Required)
+    mode: manual_academic
+    source: COSMIC / DrugBank / OncoKB / DepMap / KEGG (Academic)
+    tools: [python, Rscript, rdkit]
+    notes: 需用学术邮箱免费注册后从官网下载放入对应子目录：cosmic/、drugbank/、oncokb/、depmap/、dbnsfp_academic/。
+
+  # ============================================================ Tier 3: TB 级全量参考库
+  Kraken2_PlusPF_Full:
+    tier: tier3
+    path: tier3_TB级全量参考库/microbiome/kraken2_pluspf_full/
+    version: k2_pluspf_20261022
+    organism: Archaea; Bacteria; Viral; Plasmid; Human; Protozoa; Fungi
+    license: Public Domain (RefSeq / Ben Langmead Lab)
+    mode: direct
+    source: https://benlangmead.github.io/aws-indexes/k2
+    tools: [kraken2, bracken]
+    notes: 全量 Kraken2/Bracken PlusPF 索引（压缩包 ~90 GB，解压/运行内存 ~116 GB，需 >=128 GB 内存节点）。
+    files:
+      - name: k2_pluspf_20261022.tar.gz
+        url: https://genome-idx.s3.amazonaws.com/kraken/k2_pluspf_20261022.tar.gz
+
+  UniRef90:
+    tier: tier3
+    path: tier3_TB级全量参考库/protein/uniref90/
+    version: current_release
+    organism: Multi-species
+    license: CC BY 4.0
+    mode: direct
+    source: https://ftp.uniprot.org/pub/databases/uniprot/uniref/uniref90/
+    tools: [diamond, mmseqs, blastp]
+    notes: 90% 一致性聚类蛋白全库（压缩包约 43 GB）。
+    files:
+      - name: uniref90.fasta.gz
+        url: https://ftp.uniprot.org/pub/databases/uniprot/uniref/uniref90/uniref90.fasta.gz
+
+  NCBI_BLAST_CoreNT_ClusteredNR:
+    tier: tier3
+    path: tier3_TB级全量参考库/blast/
+    version: latest (via update_blastdb.pl)
+    organism: Multi-species
+    license: Public Domain (NCBI)
+    mode: tool_cli
+    source: https://ftp.ncbi.nlm.nih.gov/blast/db/
+    tools: [blastn, blastp, blastx]
+    notes: 在计算节点通过 `bioenv run seq update_blastdb.pl --decompress core_nt`（~400 GB）与 `update_blastdb.pl --decompress nr_cluster_seq`（~300 GB）拉取。

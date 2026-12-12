@@ -87,7 +87,15 @@ make export-core                         # dist/ 中的镜像 tar 文件名带�
 
 ## 参考数据
 
-把参考基因组、索引和数据库放到宿主机并只读挂载到 `/refs`。复制 `refs.example/MANIFEST.yaml` 到挂载目录，填写本地数据的版本、相对路径、来源和 SHA-256 校验清单。用 `bioenv refs` 查看可用数据。没有清单时，命令会列出挂载目录中的条目。
+把参考基因组、索引和数据库放到宿主机或共享 NAS 并只读挂载到 `/refs`。本仓库在 [`refs-catalog/`](refs-catalog/) 目录维护面向学术科研的分级参考库清单（[`refs-catalog/catalog.yaml`](refs-catalog/catalog.yaml)）与断点续传下载/校验/清单生成工具（[`scripts/manage_refs.py`](scripts/manage_refs.py)），详见 [`refs-catalog/README.md`](refs-catalog/README.md)。
+
+```bash
+python3 scripts/manage_refs.py list
+python3 scripts/manage_refs.py download --root /path/to/bioenv_refs --tier tier0 --workers 4
+python3 scripts/manage_refs.py gen-manifest --root /path/to/bioenv_refs
+```
+
+`manage_refs.py` 会自动按 `tier0`–`tier3` 分级建目录、写入 `SHA256SUMS`、并生成兼容 `bioenv refs --json` 的顶层 `MANIFEST.yaml` 与实时落盘表 `STATUS.md`。若手工挂载自定义目录，也可复制 `refs.example/MANIFEST.yaml` 按需填写。
 
 ## Agent Skill
 
