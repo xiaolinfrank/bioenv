@@ -38,7 +38,19 @@ bioenv 是面向科研分析和 Agent 的通用生信容器。Pixi 锁定 `linux
 
 ## 运行容器
 
-在项目目录执行。`refs/` 可以为空，有本地数据时再填充。
+### 挂载路径规范
+
+容器内置 3 个标准挂载点，按数据用途挂载：
+
+| 数据类型 | 容器内路径 | 权限 | 说明 |
+| --- | --- | :---: | --- |
+| 公共参考数据库（如 NAS `生物信息参考数据库_bioenv_refs/`） | `/refs` | 只读（`:ro`） | 须将包含 `MANIFEST.yaml` 的根目录直接挂到 `/refs:ro`，供 `bioenv refs` 自动识别 |
+| 项目输入、脚本与分析输出 | `/workspace` | 读写 | 容器默认工作目录；外部 Agent 沙箱也可按宿主机**同绝对路径**挂载，或将只读原始测序数据单独挂为 `:ro` 目录 |
+| 大体积中间临时文件（可选） | `/scratch` | 读写 | 当排序、比对、组装等中间文件超过 `/tmp` 内存盘上限时，挂载宿主机高速本地盘并传 `-e TMPDIR=/scratch` |
+
+### 启动与调用
+
+在项目目录执行。`refs/` 可以为空，有本地数据或共享 NAS 时直接替换为实际参考库根目录。
 
 ```bash
 make build-core
@@ -46,8 +58,11 @@ mkdir -p workspace refs
 docker run -d --name bioenv-task --user "$(id -u):$(id -g)" \
   --network none --cpus 4 --memory 8g --pids-limit 512 \
   --read-only --tmpfs /tmp:rw,nosuid,nodev,mode=1777 \
-  -v "$PWD/workspace:/workspace" -v "$PWD/refs:/refs:ro" \
+  -v "$PWD/workspace:/workspace" \
+  -v "$PWD/refs:/refs:ro" \
   bioenv:0.4.0-core
+# 需要全量工具或大临时盘时，改用 bioenv:0.4.0-full 并追加：
+#   -v "/宿主机/高速临时盘:/scratch" -e TMPDIR=/scratch
 ```
 
 Agent 从宿主机通过 `docker exec` 发起任务。登录 shell（`bash -lc`）会自动经 `/etc/profile.d/bioenv.sh` 初始化线程数、可写缓存目录、任务级库路径与 `bio` 激活环境；不走登录 shell 时，也可显式通过 `/opt/bioenv/scripts/entrypoint.sh` 启动。
