@@ -72,7 +72,7 @@ bioenv run r-legacy Rscript --vanilla -e 'print(packageVersion("Seurat"))'
 
 `bio` 默认在 `PATH` 上。使用 Python 3.12、R 4.5 和 Bioconductor 3.22，Python/R 可通过 rpy2、reticulate 和 Jupyter 配合使用。
 
-- 组学与统计包含 Seurat 5、Signac、DESeq2、DEqMS、edgeR、limma、clusterProfiler、fgsea、WGCNA、ComplexHeatmap、Scanpy、AnnData、CellRank 和 pertpy。
+- 组学与统计包含 Seurat 5、Signac、DESeq2、DEqMS、edgeR、limma、clusterProfiler、fgsea、WGCNA、ComplexHeatmap、Scanpy、AnnData、LIANA、CellRank 和 pertpy。
 - 化学信息学、病理、文档解析与检索包含 RDKit、OpenMM、OpenSlide、FAISS、pypdf/pdfplumber、tesseract 与 `rg`（ripgrep）。
 - 常用命令包括 `samtools`、`bcftools`、`bedtools`、`seqkit`、`rg`。
 

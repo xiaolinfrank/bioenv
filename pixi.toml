@@ -10,7 +10,7 @@
 
 [workspace]
 name = "bioenv"
-version = "0.4.0"
+version = "0.4.1"
 channels = ["conda-forge", "bioconda"]
 platforms = ["linux-64", "linux-aarch64"]
 
@@ -206,6 +206,7 @@ geoparse = "*"
 biopandas = "*"
 cellrank = "*"
 pertpy = "*"
+liana = "*"
 openslide-python = "*"
 r-signac = "*"
 bioconductor-deqms = "*"

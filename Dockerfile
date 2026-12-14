@@ -4,7 +4,7 @@ ARG PIXI_IMAGE=ghcr.io/prefix-dev/pixi:latest
 ARG UBUNTU_IMAGE=ubuntu:24.04
 ARG APT_MIRROR=
 ARG BIOCONDUCTOR_MIRROR=
-ARG BIOENV_VERSION=0.4.0
+ARG BIOENV_VERSION=0.4.1
 ARG LOCK_SHA=unknown
 # Docker forwards HTTP_PROXY and HTTPS_PROXY as predefined build arguments.
 

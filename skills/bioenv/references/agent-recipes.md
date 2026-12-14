@@ -199,6 +199,45 @@ sc.tl.leiden(adata, key_added="leiden", flavor="igraph", n_iterations=2, directe
 adata.write_h5ad(out / "scanpy.h5ad")
 ```
 
+### 离线细胞通讯推断：LIANA+ 与配体-受体表（`bio`）
+
+`bio` 内置 `liana`（2.0.0）并随包打包 17 套配体-受体资源（`consensus` 人 4,620 对、`mouseconsensus` 鼠 3,989 对、`cellphonedb`、`cellchatdb`、`celltalkdb` 等），**无需联网即可直接运行**。若需更完整的信号通路分类、多亚基复合物定义或 R 侧 `CellChatDB` 表，可从 `/refs/tier0_基础高频库/singlecell/ligand_receptor/`（清单键 `SingleCell_LigandReceptor`）读取 `cellphonedb_v5/*.csv`、`cellchat_v2/CellChatDB.{human,mouse}.rda` 或 `omnipath/*.tsv`，并通过 `resource=` 传入 `liana`。
+
+保存为 `liana_ccc.py`，运行 `python liana_ccc.py results/sc/scanpy.h5ad cell_type`：
+
+```python
+from pathlib import Path
+import sys
+
+import liana as li
+import pandas as pd
+import scanpy as sc
+
+adata = sc.read_h5ad(sys.argv[1])
+groupby = sys.argv[2]
+
+# 1) 完全离线加载 LIANA 内置共识配体-受体库（小鼠改用 "mouseconsensus"）
+li.mt.rank_aggregate(
+    adata,
+    groupby=groupby,
+    resource_name="consensus",
+    expr_prop=0.1,
+    n_perms=1000,
+    use_raw=False,
+    verbose=False,
+)
+out = Path("results/sc")
+out.mkdir(parents=True, exist_ok=True)
+res = adata.uns["liana_res"].sort_values("magnitude_rank")
+res.to_csv(out / "liana_ccc.csv", index=False)
+
+# 2) 可选：挂载 /refs 后结合 CellPhoneDB v5 补充信号通路与分泌/膜结合注释
+cpdb_path = Path("/refs/tier0_基础高频库/singlecell/ligand_receptor/cellphonedb_v5/interaction_input.csv")
+if cpdb_path.is_file():
+    cpdb = pd.read_csv(cpdb_path)
+    print("Loaded offline CellPhoneDB v5 interactions:", len(cpdb))
+```
+
 ### Seurat 5 与 Seurat 4（`r-legacy`）
 
 用同一份原始矩阵分别创建对象。依赖 `slot=` 的旧脚本直接在 `r-legacy` 运行。示例选择单一 `Gene Expression` 矩阵，多样本合并对象先用 `Layers()` 检查拆分的层。

@@ -12,7 +12,7 @@ bioenv 是面向科研分析和 Agent 的通用生信容器。Pixi 锁定 `linux
 
 | 环境 | 起始层级 | 用途与代表工具 |
 | --- | --- | --- |
-| `bio` | core | Python 3.12、R 4.5、Bioconductor 3.22、Jupyter、Scanpy、CellRank、pertpy、Seurat 5、Signac、DEqMS、RDKit、OpenSlide、FAISS、ripgrep、samtools |
+| `bio` | core | Python 3.12、R 4.5、Bioconductor 3.22、Jupyter、Scanpy、LIANA、CellRank、pertpy、Seurat 5、Signac、DEqMS、RDKit、OpenSlide、FAISS、ripgrep、samtools |
 | `qc` | core | FastQC、MultiQC、fastp、Cutadapt、UMI-tools |
 | `align` | core | BWA、Bowtie 2、HISAT2、STAR、minimap2、Picard、Qualimap |
 | `rnaquant` | core | Salmon、kallisto、featureCounts、RSEM、StringTie、AGAT |
@@ -60,8 +60,8 @@ docker run -d --name bioenv-task --user "$(id -u):$(id -g)" \
   --read-only --tmpfs /tmp:rw,nosuid,nodev,mode=1777 \
   -v "$PWD/workspace:/workspace" \
   -v "$PWD/refs:/refs:ro" \
-  bioenv:0.4.0-core
-# 需要全量工具或大临时盘时，改用 bioenv:0.4.0-full 并追加：
+  bioenv:0.4.1-core
+# 需要全量工具或大临时盘时，改用 bioenv:0.4.1-full 并追加：
 #   -v "/宿主机/高速临时盘:/scratch" -e TMPDIR=/scratch
 ```
 

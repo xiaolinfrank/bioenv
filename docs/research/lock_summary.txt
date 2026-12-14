@@ -6,8 +6,8 @@ assay     linux-64       pkgs= 172 dl= 0.37GB  numpy=1.26.4 pandas=3.0.6 python=
 assay     linux-aarch64  pkgs= 172 dl= 0.37GB  numpy=1.26.4 pandas=3.0.6 python=3.12.16 fcsparser=0.2.8 pymzml=2.5.11 trackpy=0.7 pymassspec=2.7.0.post1
 bakta     linux-64       pkgs= 145 dl= 0.36GB  blast=2.17.0 numpy=2.4.6 pandas=3.1.2 python=3.11.18
 bakta     linux-aarch64  pkgs= 143 dl= 0.35GB  blast=2.16.0 numpy=2.4.6 pandas=3.1.2 python=3.11.18
-bio       linux-64       pkgs=1434 dl= 2.95GB  bioconductor-deseq2=1.50.2 bioconductor-clusterprofiler=4.18.4 bioconductor-deqms=1.28.0 htslib=1.25 pysam=0.24.1 samtools=1.25 numpy=2.5.5 pandas=2.3.3 python=3.12.16 pytorch=2.12.0 r-base=4.5.3 r-seurat=5.5.1 rdkit=2026.09.3 anndata=0.13.5 scanpy=1.12.5
-bio       linux-aarch64  pkgs=1417 dl= 2.93GB  bioconductor-deseq2=1.50.2 bioconductor-clusterprofiler=4.18.4 bioconductor-deqms=1.28.0 htslib=1.23.1 pysam=0.24.1 samtools=1.23.1 numpy=2.5.5 pandas=2.3.3 python=3.12.16 pytorch=2.12.0 r-base=4.5.3 r-seurat=5.5.1 rdkit=2026.09.3 anndata=0.13.5 scanpy=1.12.5
+bio       linux-64       pkgs=1461 dl= 2.98GB  bioconductor-deseq2=1.50.2 bioconductor-clusterprofiler=4.18.4 bioconductor-deqms=1.28.0 htslib=1.25 pysam=0.24.1 samtools=1.25 numpy=2.5.5 pandas=2.3.3 python=3.12.16 pytorch=2.12.0 r-base=4.5.3 r-seurat=5.5.1 rdkit=2026.09.3 anndata=0.13.5 scanpy=1.12.5 liana=2.0.0 mofapy2=0.7.5
+bio       linux-aarch64  pkgs=1444 dl= 2.95GB  bioconductor-deseq2=1.50.2 bioconductor-clusterprofiler=4.18.4 bioconductor-deqms=1.28.0 htslib=1.23.1 pysam=0.24.1 samtools=1.23.1 numpy=2.5.5 pandas=2.3.3 python=3.12.16 pytorch=2.12.0 r-base=4.5.3 r-seurat=5.5.1 rdkit=2026.09.3 anndata=0.13.5 scanpy=1.12.5 liana=2.0.0 mofapy2=0.7.5
 checkm2   linux-64       pkgs= 131 dl= 0.43GB  numpy=2.5.5 pandas=3.1.2 python=3.12.15
 checkm2   linux-aarch64  pkgs= 127 dl= 0.44GB  numpy=2.5.5 pandas=3.1.2 python=3.12.15
 chem      linux-64       pkgs= 226 dl= 0.82GB  numpy=2.5.5 pandas=3.1.2 python=3.12.16 rdkit=2026.03.1

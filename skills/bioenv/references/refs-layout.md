@@ -16,7 +16,8 @@
 │   ├── epigenomics/core/               # ENCODE Blacklist v2, JASPAR 2026, UCSC liftOver/tracks
 │   ├── singlecell/
 │   │   ├── celltypist/                 # 61 个预训练细胞注释模型
-│   │   └── markers/                    # PanglaoDB / CellMarker
+│   │   ├── markers/                    # PanglaoDB / CellMarker
+│   │   └── ligand_receptor/            # LIANA/OmniPath 17 库、CellPhoneDB v5、CellChat v2、CellTalkDB
 │   ├── variants/clinical_core/         # ClinVar, CIViC, AlphaMissense, gnomAD v4.1 constraint
 │   ├── protein/core/                   # Swiss-Prot, Pfam-A, Rfam, STRING v12.0
 │   ├── pharma/
@@ -92,6 +93,7 @@ ref_dir = pathlib.Path("/refs") / ds["path"]
 | snpEff / VEP 注释 | `ToolCLI_Metagenome_Annotation` | `SNPEFF_DATA`/`SNPEFF_DB`、`VEP_CACHE` | `snpEffectPredictor.bin` 或 VEP cache 目录可读且版本匹配镜像内 `snpEff 5.4` / `vep 116`；调用时加 `-nodownload` 或 `--offline --cache` |
 | MSigDB / 开源通路 | `MSigDB_v2026_2` / `Pathways_Open` | `MSIGDB_GMT` | 按物种（`Hs` / `Mm`）与基因 ID 类型（`symbols` vs `entrez`）选 GMT，传给 `clusterProfiler::read.gmt()` 或 `fgsea::gmtPathways()` |
 | 单细胞参考注释 | `SingleCell_CellTypist` / `SingleCell_Markers` | `CELLTYPIST_MODEL` | 显式传入本地 `.pkl` 模型绝对路径，避免 `celltypist` 联网拉取模型 |
+| 细胞通讯配体-受体 | `SingleCell_LigandReceptor` | `LR_DIR` | `liana` 已内置 17 资源 `omni_resource.csv`；需要通路/复合物/R 元数据时读取 `/refs/tier0_基础高频库/singlecell/ligand_receptor/` 下的 `cellphonedb_v5/*.csv`、`cellchat_v2/CellChatDB.{human,mouse}.rda`、`omnipath/*.tsv` |
 | 药研与结构数据 | `Pharma_ChEMBL37` / `AlphaFold_Proteomes_v6` / `Biomni_Data_Lake` / `OpenTargets_Platform_Parquet` | `CHEMBL_SQLITE`、`AFDB_TAR`、`BIOMNI_DIR`、`OT_PARQUET` | `ChEMBL` / `AlphaFold` 大压缩包只读读取或按需解压单条目到 `$TMPDIR`，禁止写入 `/refs` |
 | 微生物 / 宏基因组 | `Microbiome_SILVA_BUSCO` / `Kraken2_PlusPF_16GB` / `ToolCLI_Metagenome_Annotation` | `SILVA_FA`、`BUSCO_LINEAGE`、`KRAKEN_DB`、`BAKTA_DB`、`CHECKM2_DB` | BUSCO 加 `--offline -l "$BUSCO_LINEAGE"`；Bakta/CheckM2 显式传 `--db` / `--database_path` |
 

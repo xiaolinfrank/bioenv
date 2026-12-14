@@ -1,6 +1,6 @@
 # bioenv 镜像层级与锁定版本
 
-环境及直接依赖以 `pixi.toml` v0.4.0 为准，表中版本取自 `docs/research/lock_summary.txt`。同一单元格内并列两值时，顺序为 `linux-64` / `linux-aarch64`。锁文件摘要包含部分传递依赖，实际镜像的命令、版本和包装映射通过 `bioenv info`、`bioenv list` 与 `bioenv which` 确认。
+环境及直接依赖以 `pixi.toml` v0.4.1 为准，表中版本取自 `docs/research/lock_summary.txt`。同一单元格内并列两值时，顺序为 `linux-64` / `linux-aarch64`。锁文件摘要包含部分传递依赖，实际镜像的命令、版本和包装映射通过 `bioenv info`、`bioenv list` 与 `bioenv which` 确认。
 
 ## 镜像层级
 
@@ -16,7 +16,7 @@
 
 | 环境 | 首次提供 | 锁定运行时与关键版本 | 工具与库 | 隔离原因 | 调用方式 |
 |---|---|---|---|---|---|
-| `bio` | `core` | Python 3.12.16、R 4.5.3、Bioconductor 3.22、NumPy 2.5.5、Seurat 5.5.1、Signac 1.17.1、DESeq2 1.50.2、DEqMS 1.28.0、clusterProfiler 4.18.4、Scanpy 1.12.5、CellRank 2.4.0、pertpy 1.4.0、RDKit 2026.09.3 | Jupyter、rpy2、reticulate、tiledbsoma、cellxgene-census、FAISS、OpenSlide、pypdf/pdfplumber/tesseract、ripgrep、pyBigWig、hmmlearn、GEOparse、edgeR、limma、fgsea、WGCNA、ComplexHeatmap、OpenMM、samtools、bcftools、bedtools、seqkit、uv | R/Python 联合运行；常用组学、单细胞、病理、蛋白组与文档解析共用同一环境 | `python script.py`、`Rscript script.R`、`rg`、`samtools` |
+| `bio` | `core` | Python 3.12.16、R 4.5.3、Bioconductor 3.22、NumPy 2.5.5、Seurat 5.5.1、Signac 1.17.1、DESeq2 1.50.2、DEqMS 1.28.0、clusterProfiler 4.18.4、Scanpy 1.12.5、LIANA 2.0.0、CellRank 2.4.0、pertpy 1.4.0、RDKit 2026.09.3 | Jupyter、rpy2、reticulate、tiledbsoma、cellxgene-census、FAISS、OpenSlide、pypdf/pdfplumber/tesseract、ripgrep、pyBigWig、hmmlearn、GEOparse、edgeR、limma、fgsea、WGCNA、ComplexHeatmap、OpenMM、samtools、bcftools、bedtools、seqkit、uv | R/Python 联合运行；常用组学、单细胞（含离线细胞通讯 LIANA）、病理、蛋白组与文档解析共用同一环境 | `python script.py`、`Rscript script.R`、`rg`、`samtools` |
 | `r-legacy` | `full` | R 4.3.3、Bioconductor 3.18、Seurat 4.4.0、DESeq2 1.42.0、clusterProfiler 4.10.0；传递依赖 Python 3.13.16 | Seurat v4、harmony、WGCNA、msigdbr、scater、scran、ComplexHeatmap | 保留老论文脚本所需的 R、Bioconductor 与 Seurat API | `bioenv run r-legacy Rscript script.R` |
 | `qc` | `core` | Python 3.12.16、OpenJDK 27.0.1.1、NumPy 2.5.5 | FastQC、MultiQC、fastp、cutadapt、Trim Galore、Trimmomatic、seqkit、seqtk、UMI-tools | 独立保留质控工具的 Java 与 Python 依赖 | `fastqc`、`fastp`、`multiqc` |
 | `align` | `core` | Python 3.12.16、R 4.5.3、OpenJDK 27.0.1.1 / 25.0.2、STAR 2.7.11b、htslib 1.24 | BWA、BWA-MEM2、Bowtie2、HISAT2、STAR、minimap2、sambamba、mosdepth、Picard、Qualimap | 保留比对工具的 htslib 和 Java 依赖 | `STAR`、`bwa-mem2`、`bioenv run align samtools --version` |

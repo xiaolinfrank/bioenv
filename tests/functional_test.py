@@ -25,6 +25,7 @@ from matplotlib.ft2font import FT2Font
 import numpy as np
 import pandas as pd
 import scanpy as sc
+import liana as li
 from rdkit import Chem
 from rdkit.Chem import Descriptors, rdFingerprintGenerator
 
@@ -39,6 +40,20 @@ sc.pp.pca(adata, n_comps=10)
 sc.pp.neighbors(adata, n_neighbors=8, n_pcs=10)
 sc.tl.leiden(adata, flavor='igraph', n_iterations=2, random_state=7)
 assert adata.obsm['X_pca'].shape == (60, 10) and adata.obs['leiden'].nunique() >= 2
+
+# Offline LIANA cell-cell communication check using bundled consensus resource
+lr_res = li.rs.select_resource('consensus')
+assert len(lr_res) > 4000 and {'ligand', 'receptor'}.issubset(lr_res.columns)
+lr_genes = sorted({g for s in pd.concat([lr_res['ligand'].head(80), lr_res['receptor'].head(80)]) for g in s.split('_')})
+lr_counts = rng.poisson(6, (40, len(lr_genes))).astype(float)
+lr_counts[:20, :len(lr_genes) // 2] += 15
+lr_counts[20:, len(lr_genes) // 2:] += 15
+lr_adata = sc.AnnData(pd.DataFrame(lr_counts, index=[f'c{i}' for i in range(40)], columns=lr_genes))
+lr_adata.obs['cell_type'] = pd.Categorical(['T_CD8'] * 20 + ['T_CD4'] * 20)
+sc.pp.normalize_total(lr_adata, target_sum=1e4)
+sc.pp.log1p(lr_adata)
+li.mt.rank_aggregate(lr_adata, groupby='cell_type', resource_name='consensus', expr_prop=0.1, n_perms=20, use_raw=False, verbose=False)
+assert 'liana_res' in lr_adata.uns and len(lr_adata.uns['liana_res']) > 0
 
 aspirin = Chem.MolFromSmiles('CC(=O)Oc1ccccc1C(=O)O')
 assert 180.0 < Descriptors.MolWt(aspirin) < 180.3
@@ -183,7 +198,7 @@ def main():
         cwd = Path(directory)
         fixtures(cwd)
         tests = [
-            ("Python: Scanpy, RDKit, CJK plot", "bio", lambda: command("bio", "python", "-c", PYTHON_ANALYSIS, cwd=cwd)),
+            ("Python: Scanpy, LIANA, RDKit, CJK plot", "bio", lambda: command("bio", "python", "-c", PYTHON_ANALYSIS, cwd=cwd)),
             ("R: DESeq2, Seurat, fgsea, PNG", "bio", lambda: command("bio", "Rscript", "--vanilla", "-e", R_ANALYSIS, cwd=cwd)),
             ("BWA and samtools", "align", lambda: bwa_and_samtools(cwd)),
             ("fastp", "qc", lambda: qc(cwd)),

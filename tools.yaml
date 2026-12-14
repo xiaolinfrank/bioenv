@@ -216,6 +216,7 @@ python_packages:
     biopandas: biopandas
     cellrank: cellrank
     pertpy: pertpy
+    liana: liana
     tiledbsoma: tiledbsoma-py
     cellxgene_census: cellxgene-census
     openslide: openslide-python
