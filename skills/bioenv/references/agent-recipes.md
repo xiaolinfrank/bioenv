@@ -229,9 +229,9 @@ saveRDS(obj, args[2])
 sessionInfo()
 ```
 
-### scvi-tools（`dl`，CPU）
+### scvi-tools（`dl`，暂不发布）
 
-保存为 `scvi_workflow.py`，运行 `bioenv run dl python scvi_workflow.py results/sc/scanpy.h5ad`。批次校正时仅向 `setup_anndata()` 传已核对且存在于 `adata.obs` 的 `batch_key`，先检查批次和实验条件是否混淆。
+*(注：`dl` 镜像层当前暂不发布，待 GPU 服务器阶段统一验证；运行前先用 `bioenv info` 确认目标容器是否包含 `dl` 环境。)* 保存为 `scvi_workflow.py`，运行 `bioenv run dl python scvi_workflow.py results/sc/scanpy.h5ad`。批次校正时仅向 `setup_anndata()` 传已核对且存在于 `adata.obs` 的 `batch_key`，先检查批次和实验条件是否混淆。
 
 ```python
 from pathlib import Path

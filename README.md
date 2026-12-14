@@ -8,7 +8,7 @@ bioenv 是面向科研分析和 Agent 的通用生信容器。Pixi 锁定 `linux
 | --- | ---: | --- |
 | `core` | 6 | `bio`, `qc`, `align`, `rnaquant`, `fetch`, `wf` |
 | `full` | 22 | `core` 加 `r-legacy`, `variant`, `epi`, `seq`, `asm`, `longread`, `gatk`, `meta`, `hic`, `chem`, `bakta`, `checkm2`, `vep`, `sv-manta`, `sc-ext`, `assay` |
-| `dl` | 23 | `full` 加 `dl`（CPU 版） |
+| `dl` | 23 | `full` 加 `dl`（CPU 版；**暂不发布**，保留定义与双平台锁文件，待后续 GPU 服务器阶段统一验证） |
 
 | 环境 | 起始层级 | 用途与代表工具 |
 | --- | --- | --- |
@@ -34,7 +34,7 @@ bioenv 是面向科研分析和 Agent 的通用生信容器。Pixi 锁定 `linux
 | `sv-manta` | full | Manta（肿瘤/生殖系结构变异检测，独立 Python 2.7） |
 | `sc-ext` | full | pySCENIC、arboreto、mofapy2、harmony-pytorch、airr（调控网络、多组学因子分解与免疫组库） |
 | `assay` | full | fcsparser、pymzML、PyMassSpec、trackpy（Python 流式、质谱与活细胞追踪） |
-| `dl` | dl | PyTorch、scvi-tools、Transformers、Cellpose、ESM |
+| `dl` | dl（暂不发布） | PyTorch、scvi-tools、Transformers、Cellpose、ESM（待 GPU 服务器阶段构建验证） |
 
 ## 运行容器
 
@@ -95,7 +95,7 @@ make validate                        # 本地干跑，覆盖三层镜像 × 两�
 shellcheck -x scripts/env.sh scripts/entrypoint.sh
 make build-core && make test-core
 make build-full && make test-full
-make build-dl
+# make build-dl                          # dl 层当前暂不发布，待 GPU 服务器阶段统一构建验证
 make export-core                         # dist/ 中的镜像 tar 文件名带锁文件短哈希
 ```
 

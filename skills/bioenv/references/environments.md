@@ -8,7 +8,7 @@
 |---|---|---:|
 | `core` | `bio`、`qc`、`align`、`rnaquant`、`fetch`、`wf` | 6 |
 | `full` | `r-legacy`、`variant`、`epi`、`seq`、`asm`、`longread`、`gatk`、`meta`、`hic`、`chem`、`bakta`、`checkm2`、`vep`、`sv-manta`、`sc-ext`、`assay` | 22 |
-| `dl` | `dl`（CPU） | 23 |
+| `dl` | `dl`（CPU，**暂不发布**，保留锁文件定义，待 GPU 服务器阶段统一构建验证） | 23 |
 
 ## 环境速查
 
@@ -38,12 +38,12 @@
 | `sc-ext` | `full` | Python 3.10.22、NumPy 1.23.5、PyTorch 2.13.0、pySCENIC 0.12.1、mofapy2 0.7.5 | pySCENIC、arboreto、mofapy2、harmony-pytorch、airr | pySCENIC 与 arboreto 依赖旧版 NumPy 1.23/Dask 2023，须与 `bio` 隔离；mofapy2 双架构覆盖 MOFA 因子分解 | `pyscenic`、`airr-tools`、`bioenv run sc-ext python script.py` |
 | `assay` | `full` | Python 3.12.16、NumPy 1.26.4、fcsparser 0.2.8、pymzML 2.5.11、PyMassSpec 2.7.0.post1、trackpy 0.7 | fcsparser、pymzML、PyMassSpec（导入名 `pyms`，PyPI 锁定）、trackpy、bokeh | Python 流式、质谱与追踪库依赖 NumPy 1.26 及特定依赖，与 `bio` 隔离并补齐 R `flowCore`/`xcms` | `bioenv run assay python script.py` |
 | `wf` | `core` | Python 3.12.16、OpenJDK 21.0.13.1、NumPy 2.5.5 | Nextflow、Snakemake | 工作流引擎独立维护 Java/Python，使用本地执行器经包装调用工具 | `nextflow`、`snakemake` |
-| `dl` | `dl` | Python 3.12.16、PyTorch CPU 2.15.0、NumPy 2.5.5、Scanpy 1.12.5、AnnData 0.13.5 | scvi-tools、transformers、Cellpose、fair-esm（导入名 `esm`） | CPU 建模依赖独立；Cellpose 与 fair-esm 由 PyPI 锁定 | `bioenv run dl python script.py` |
+| `dl` | `dl`（暂不发布） | Python 3.12.16、PyTorch CPU 2.15.0、NumPy 2.5.5、Scanpy 1.12.5、AnnData 0.13.5 | scvi-tools、transformers、Cellpose、fair-esm（导入名 `esm`） | CPU 建模依赖独立；Cellpose 与 fair-esm 由 PyPI 锁定（当前暂不发布，待 GPU 阶段验证） | `bioenv run dl python script.py` |
 
 ## 跨架构与旁路
 
 - `linux-64` 对应 x86_64，`linux-aarch64` 对应 ARM64。清单中的环境均已对两个 Linux 平台求解。Apple Silicon 主机使用 ARM64 Linux 容器时，仍以容器的 `bioenv info` 和 `uname -m` 核对架构。
 - 默认 `bio` 的 samtools/htslib 为 1.25 / 1.23.1。`variant` 的 htslib 为 1.24 / 1.21，`rnaquant` 的 htslib 为 1.24 / 1.22.1，`seq` 和 `meta` 的 BLAST 为 2.17.0 / 2.16.0。`align` 的 Java 主版本分别为 27 / 25。
-- `bio` 解中含传递依赖 PyTorch 2.12.0。需要 scvi-tools、Cellpose、transformers 或 ESM 时仍选 `dl` 的完整依赖组。`dl` 层使用 CPU 版 PyTorch。
+- `bio` 解中含传递依赖 PyTorch 2.12.0。需要 scvi-tools、Cellpose、transformers 或 ESM 时须在 `dl` 层或 GPU 旁路镜像运行；当前仅正式发布 `core` 与 `full`，`dl` 层保留定义但暂不发布，待 GPU 服务器阶段统一构建验证。
 - 同一包名跨架构或跨环境可能解析到不同 ABI。跨环境传递 BAM、VCF、TSV、H5AD 等文件，复跑时记录产生文件的工具版本。需要指定版本时先验证实际镜像。
 - Cell Ranger、DIA-NN、GCTA、AlphaFold/Boltz、QIIME 2，以及设计列出的 monocle3、R 版 MOFA2（Python 侧已由 `sc-ext` 中的 `mofapy2` 覆盖）、preseq、Trinity 均未纳入当前基线。需要时由任务平台分配符合架构、授权及 CPU/GPU 需求的旁路环境。`biomni` 也未在当前 Pixi 工作区中定义。

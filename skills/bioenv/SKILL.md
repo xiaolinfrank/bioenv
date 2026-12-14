@@ -87,7 +87,7 @@ bioenv run r-legacy Rscript --vanilla -e 'print(packageVersion("Seurat"))'
 | 任务 | 调用 |
 |---|---|
 | 旧版 R 脚本或 Seurat v4 API 依赖 | `bioenv run r-legacy Rscript --vanilla legacy.R`，使用 R 4.3.3、Bioconductor 3.18、Seurat 4.4.0 |
-| CPU 深度学习、单细胞建模或蛋白语言模型 | `bioenv run dl python analysis.py`，使用该层的 PyTorch CPU、scvi-tools、Cellpose、transformers、ESM |
+| CPU 深度学习、单细胞建模或蛋白语言模型 | `bioenv run dl python analysis.py`（`dl` 层**当前暂不发布**，待 GPU 节点阶段上线；调用前先以 `bioenv info` 确认镜像是否含 `dl`） |
 | 依赖 NumPy 1.x 的 Hi-C Python 脚本 | `bioenv run hic python analysis.py` |
 | 调用 CNVkit Python 3.10 依赖栈 | `bioenv run variant python analysis.py` |
 | 依赖 QUAST Python 3.13 的组装脚本 | `bioenv run asm python analysis.py` |
@@ -96,7 +96,7 @@ bioenv run r-legacy Rscript --vanilla -e 'print(packageVersion("Seurat"))'
 | 单细胞调控网络、多组学因子分解与免疫组库 | `bioenv run sc-ext python scenic_mofa.py`（含 pySCENIC、arboreto、mofapy2、harmony-pytorch、airr） |
 | Python 流式细胞术、质谱 mzML/GC-MS 与粒子追踪 | `bioenv run assay python assay_analysis.py`（含 fcsparser、pymzML、PyMassSpec `pyms`、trackpy） |
 
-镜像层级按 `core` → `full` → `dl` 累加。环境缺失时请求平台分配对应层级。各层环境和双架构版本见[环境与版本](references/environments.md)。
+镜像层级按 `core` → `full` → `dl` 累加；当前正式发布与验收基线为 `core` 与 `full`，`dl` 层暂不发布（待 GPU 服务器阶段统一验证）。环境缺失时请求平台分配对应层级或旁路镜像。各层环境和双架构版本见[环境与版本](references/environments.md)。
 
 ## 确认缺包后，按任务临时安装
 
