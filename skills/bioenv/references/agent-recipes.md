@@ -4,11 +4,13 @@
 
 - [外部 sandbox 执行](#外部-sandbox-执行)
 - [Bulk RNA-seq](#bulk-rna-seq)
-- [单细胞](#单细胞)
+- [单细胞与调控网络](#单细胞与调控网络)
 - [变异检测与注释](#变异检测与注释)
 - [表观组](#表观组)
 - [系统发育](#系统发育)
-- [化学信息学](#化学信息学)
+- [化学信息学与结构药研](#化学信息学与结构药研)
+- [流式、质谱与粒子追踪](#流式质谱与粒子追踪)
+- [原核基因组注释与 MAG 质控](#原核基因组注释与-mag-质控)
 - [中文无头绘图](#中文无头绘图)
 - [在线临时安装](#在线临时安装)
 
@@ -165,7 +167,7 @@ writeLines(capture.output(sessionInfo()), "results/bulk/sessionInfo.txt")
 
 使用已验证的 `msigdbr` 离线缓存时，可用 `msigdbr::msigdbr(db_species = "HS", species = "Homo sapiens", collection = "H")`，通过 `unique(sets[c("gs_name", "gene_symbol")])` 构造 `TERM2GENE`，并记录返回的 `db_version`。包预装后仍需确认缓存与包版本兼容。GO 与 MSigDB 的输入基因数和注释覆盖率均随结果保存。
 
-## 单细胞
+## 单细胞与调控网络
 
 输入为经过质控且含原始整数计数的 10x feature-barcode 矩阵，或含同类计数的 H5AD。QC 阈值根据数据定，脚本之间用文件交换。保留原始计数层供计数模型读取。
 
@@ -251,6 +253,52 @@ out.mkdir(parents=True, exist_ok=True)
 adata.write_h5ad(out / "scvi.h5ad")
 ```
 
+### pySCENIC、mofapy2 与 AIRR 免疫组库（`sc-ext`）
+
+`sc-ext` 隔离了 Python 3.10 与 NumPy 1.23，避免 `pyscenic` / `arboreto` 的旧版 `dask` 依赖影响 `bio`。`pyscenic grn` 仅需表达矩阵与转录因子清单，后续 `ctx` 步骤需从 `/refs` 提供本地 cisTarget `.feather` 排序库与 motif 注释表，禁止离线联网下载。
+
+```bash
+set -euo pipefail
+threads="${OMP_NUM_THREADS:-$(nproc)}"
+mkdir -p results/sc_ext
+# 1) 确认 CLI 与版本（pyscenic 使用 --help 查看版本）
+pyscenic --help | head -n 4
+airr-tools --version
+
+# 2) GRNBoost2 共表达网络推断（expr.tsv 为 细胞×基因 矩阵，tfs.txt 每行一个 TF）
+test -r "${EXPR_TSV:?设置表达矩阵}" && test -r "${TF_LIST:?设置转录因子列表}"
+pyscenic grn --num_workers "$threads" --seed 42 \
+  -o results/sc_ext/adj.tsv "$EXPR_TSV" "$TF_LIST"
+
+# 3) 可选：AIRR 免疫组库重排表规范性校验
+if [[ -n "${AIRR_TSV:-}" ]]; then
+  airr-tools validate rearrangement -a "$AIRR_TSV"
+fi
+```
+
+多组学因子分解（`mofapy2`，双架构覆盖 R 版 MOFA2）与 `harmony-pytorch` 通过 `bioenv run sc-ext python` 调用。保存为 `mofa_run.py`，运行 `bioenv run sc-ext python mofa_run.py`：
+
+```python
+from pathlib import Path
+import numpy as np
+from mofapy2.run.entry_point import entry_point
+
+rng = np.random.default_rng(7)
+views = [[rng.normal(size=(60, 40))], [rng.normal(size=(60, 30))]]
+
+ent = entry_point()
+ent.set_data_options(scale_groups=False, scale_views=True)
+ent.set_data_matrix(views, views_names=["RNA", "Protein"], groups_names=["group1"])
+ent.set_model_options(factors=5, spikeslab_weights=True, ard_weights=True)
+ent.set_train_options(iter=100, convergence_mode="fast", seed=7, verbose=False)
+ent.build()
+ent.run()
+
+out = Path("results/sc_ext")
+out.mkdir(parents=True, exist_ok=True)
+ent.save(str(out / "mofa_model.hdf5"))
+```
+
 ## 变异检测与注释
 
 示例使用单一样本人类双端 DNA 进行生殖系检测。先按 [参考数据](refs-layout.md#查询与绑定路径) 配置 `BWA_PREFIX`、`REF_FASTA`、`SNPEFF_CONF`、`SNPEFF_DATA`、`SNPEFF_DB`，再设置 `SAMPLE`、`R1`、`R2`。GATK 参考 `.dict` 文件应为 FASTA 基名对应的字典，例如 `reference.fa` 对应 `reference.dict`。拆分多个 lane 时给每个 lane 独立读组，再按样本合并。
@@ -299,6 +347,29 @@ Rscript --vanilla -e '
 '
 ```
 
+### Ensembl VEP、VarDictJava 与 Manta 结构变异（`vep` / `variant` / `sv-manta`）
+
+在 `full` 镜像中可按需配合本地缓存运行 Ensembl VEP 116（独立 Perl 环境）、VarDictJava（低频体细胞突变）与 Manta 1.6（独立 Python 2.7 环境）：
+
+```bash
+set -euo pipefail
+threads="${OMP_NUM_THREADS:-$(nproc)}"
+mkdir -p results/variant_ext
+
+# 1) Ensembl VEP 离线注释（需 /refs 中挂载对应版本的 VEP cache 与 FASTA）
+test -d "${VEP_CACHE:?设置本地 VEP cache 目录}" && test -s "${REF_FASTA:?设置参考 FASTA}"
+vep --offline --cache --dir_cache "$VEP_CACHE" --fasta "$REF_FASTA" \
+  --fork "$threads" --vcf --everything --force_overwrite \
+  -i "${INPUT_VCF:?设置输入 VCF}" -o results/variant_ext/vep.vcf
+filter_vep -i results/variant_ext/vep.vcf -o results/variant_ext/vep_high.vcf \
+  --filter "IMPACT is HIGH or IMPACT is MODERATE" --force_overwrite
+
+# 2) Manta 结构变异配置与本地多核执行（通过包装命令自动激活 sv-manta Python 2.7）
+configManta.py --bam "${INPUT_BAM:?设置排序索引后的 BAM}" \
+  --referenceFasta "$REF_FASTA" --runDir results/variant_ext/manta_run
+bioenv run sv-manta python results/variant_ext/manta_run/runWorkflow.py -j "$threads"
+```
+
 ## 表观组
 
 示例处理人类双端 ChIP-seq 的单组 IP 和 input 对照。设置 `CHIP_BAM`、`INPUT_BAM`、`EFFECTIVE_GENOME_SIZE`，根据同一参考构建与过滤策略获得有效基因组大小。两份 BAM 应已按项目要求过滤并按坐标排序，且具有索引。
@@ -333,7 +404,9 @@ iqtree2 -s results/tree/aligned.faa -st AA -m MFP -T "$threads" \
 
 检查比对覆盖与序列标签，保留对齐文件、`.iqtree` 报告和 `.treefile`，并记录模型和随机种子。
 
-## 化学信息学
+## 化学信息学与结构药研
+
+### 基础分子计算与 OpenMM（`bio`）
 
 在 `bio` 中用 RDKit 对小分子 SMILES 计算基础描述符，用 OpenMM 的 `Reference` 平台验证本地能量计算。示例使用乙醇和独立的双粒子玩具系统。保存为 `chem_smoke.py`，运行 `python chem_smoke.py`。
 
@@ -362,6 +435,125 @@ print(context.getState(getEnergy=True).getPotentialEnergy())
 ```
 
 真实模拟由任务提供拓扑、坐标及匹配的力场参数，并记录输入、平台和单位。
+
+### 分子对接、相互作用解析、结构检索与描述符（`chem`）
+
+`full` 镜像的 `chem` 环境提供 `obabel`、`mk_prepare_ligand.py`（Meeko 0.8）、`vina`（AutoDock Vina 1.2.7）、`plip`、`foldseek`、`pymol`、`gmx`（GROMACS）以及 Python 库 `rdkit`、`openbabel`、`meeko`、`plip`、`pubchempy`、`descriptastorus`。
+
+```bash
+set -euo pipefail
+threads="${OMP_NUM_THREADS:-$(nproc)}"
+mkdir -p results/cadd
+
+# 1) 配体 3D 构象生成（OpenBabel）与 Meeko PDBQT 准备
+printf 'CC(=O)Oc1ccccc1C(=O)O aspirin\n' > results/cadd/ligand.smi
+obabel results/cadd/ligand.smi -O results/cadd/ligand.sdf --gen3d
+mk_prepare_ligand.py -i results/cadd/ligand.sdf -o results/cadd/ligand.pdbqt
+test -s results/cadd/ligand.pdbqt
+
+# 2) AutoDock Vina 分子对接（需任务提供已准备好的受体 RECEPTOR_PDBQT 及盒子中心/尺寸）
+vina --receptor "${RECEPTOR_PDBQT:?设置受体 PDBQT}" \
+  --ligand results/cadd/ligand.pdbqt \
+  --center_x "${CENTER_X:?}" --center_y "${CENTER_Y:?}" --center_z "${CENTER_Z:?}" \
+  --size_x "${SIZE_X:-20}" --size_y "${SIZE_Y:-20}" --size_z "${SIZE_Z:-20}" \
+  --cpu "$threads" --seed 42 \
+  --out results/cadd/docked.pdbqt
+
+# 3) PLIP 蛋白-配体非共价作用力解析（输入合并后的复合物 PDB）
+plip -f "${COMPLEX_PDB:?设置复合物 PDB}" -o results/cadd/plip -x -t
+
+# 4) Foldseek 3D 结构同源检索（需提供本地数据库 FOLDSEEK_DB，临时目录放 $TMPDIR）
+foldseek easy-search "${QUERY_PDB:?设置查询结构 PDB}" "${FOLDSEEK_DB:?设置本地 Foldseek DB}" \
+  results/cadd/foldseek_hits.tsv "${TMPDIR:-/tmp}/foldseek_tmp" --threads "$threads"
+
+# 5) PyMOL 无头渲染复合物图像
+pymol -cq -d "load ${COMPLEX_PDB}; show cartoon; show sticks, organic; png results/cadd/complex.png, width=1600, height=1200, dpi=300, ray=1; quit"
+```
+
+在 `chem` 中使用 `descriptastorus` 计算标准化 RDKit 2D 分子描述符（保存为 `calc_desc.py`，运行 `bioenv run chem python calc_desc.py`）：
+
+```python
+import pandas as pd
+from descriptastorus.descriptors import rdDescriptors
+
+gen = rdDescriptors.RDKit2D()
+smiles_list = ["CC(=O)Oc1ccccc1C(=O)O", "CC(=O)Nc1ccc(O)cc1"]
+rows = []
+for smi in smiles_list:
+    ok, *vals = gen.process(smi)
+    if not ok:
+        raise ValueError(f"描述符计算失败: {smi}")
+    rows.append(vals)
+
+cols = [name for name, _ in gen.columns]
+df = pd.DataFrame(rows, columns=cols)
+df.insert(0, "smiles", smiles_list)
+df.to_csv("results/cadd/rdkit2d_descriptors.csv", index=False)
+```
+
+## 流式、质谱与粒子追踪
+
+`bio` 环境已内置 R 侧 `flowCore`（流式）与 `xcms`（质谱）；需要 Python 侧流式、质谱或活细胞粒子追踪时，在 `full` 镜像中使用 `bioenv run assay python` 调用 `fcsparser`、`pymzml`、`pyms`（PyMassSpec）与 `trackpy`。
+
+保存为 `assay_demo.py`，运行 `bioenv run assay python assay_demo.py`：
+
+```python
+from pathlib import Path
+import fcsparser
+import pandas as pd
+import pymzml
+import pyms.GCMS.IO.ANDI as andi_io
+import trackpy as tp
+
+# 1) 读取流式 FCS 文件（需任务提供 FCS 路径）
+def load_fcs(fcs_path: str):
+    meta, data = fcsparser.parse(fcs_path, reformat_meta=True)
+    return meta, data
+
+# 2) 读取 LC-MS mzML 谱图
+def summarize_mzml(mzml_path: str, limit: int = 5):
+    run = pymzml.run.Reader(mzml_path)
+    return [(spec.ID, spec.ms_level, len(spec.peaks("raw"))) for _, spec in zip(range(limit), run)]
+
+# 3) 读取 GC-MS ANDI-MS (netCDF) 数据
+def load_gcms_andi(cdf_path: str):
+    return andi_io.ANDI_reader(cdf_path)
+
+# 4) 显微粒子跨帧轨迹关联（离线合成坐标示例）
+coords = pd.DataFrame({
+    "x": [10.0, 25.0, 10.4, 24.8, 10.7, 25.1],
+    "y": [12.0, 30.0, 12.2, 30.3, 12.5, 30.1],
+    "frame": [0, 0, 1, 1, 2, 2],
+})
+linked = tp.link(coords, search_range=2.0)
+Path("results/assay").mkdir(parents=True, exist_ok=True)
+linked.to_csv("results/assay/tracks.csv", index=False)
+```
+
+## 原核基因组注释与 MAG 质控
+
+`full` 镜像将细菌注释工具按底层库隔离：`bakta`（Python 3.11 + `libzlib 1.3`）、`prokka`（位于 `vep` Perl 环境）与 `checkm2`（MAG 完整度/污染度评估），三者均已暴露为顶层包装命令。所有离线运行必须显式指定本地数据库目录。
+
+```bash
+set -euo pipefail
+threads="${OMP_NUM_THREADS:-$(nproc)}"
+mkdir -p results/microbe
+
+# 1) Bakta 高精度细菌基因组/质粒注释（需挂载本地 Bakta 数据库）
+test -d "${BAKTA_DB:?设置本地 Bakta 数据库目录}"
+bakta --db "$BAKTA_DB" --threads "$threads" --prefix isolate \
+  --output results/microbe/bakta --force "${ASSEMBLY_FA:?设置组装 FASTA}"
+
+# 2) Prokka 快速注释（适合已有标准内置数据库的快速原核注释）
+prokka --cpus "$threads" --outdir results/microbe/prokka --prefix isolate \
+  --force "$ASSEMBLY_FA"
+
+# 3) CheckM2 评估宏基因组 MAG 质量（需指定本地 uniref100.KO.1.dmnd 数据库）
+test -r "${CHECKM2_DB:?设置 CheckM2 DIAMOND 数据库文件}"
+checkm2 predict --threads "$threads" --database_path "$CHECKM2_DB" \
+  --input "${MAG_BINS_DIR:?设置 MAG bins 目录}" -x fa \
+  --output-directory results/microbe/checkm2 --force
+```
 
 ## 中文无头绘图
 
