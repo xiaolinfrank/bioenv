@@ -6,12 +6,14 @@ bioenv 是面向科研分析和 Agent 的通用生信容器。Pixi 锁定 `linux
 
 | 层级 | 环境数 | 包含的环境 |
 | --- | ---: | --- |
+| `slim` | 1 | `slim`（智能体常驻运行时：Python 3.12 + 基础 R 4.5 + Node.js 22 LTS + 轻分析/文档/探查工具 + `core`/`full` 远端能力目录） |
 | `core` | 6 | `bio`, `qc`, `align`, `rnaquant`, `fetch`, `wf` |
 | `full` | 22 | `core` 加 `r-legacy`, `variant`, `epi`, `seq`, `asm`, `longread`, `gatk`, `meta`, `hic`, `chem`, `bakta`, `checkm2`, `vep`, `sv-manta`, `sc-ext`, `assay` |
 | `dl` | 23 | `full` 加 `dl`（CPU 版；**暂不发布**，保留定义与双平台锁文件，待后续 GPU 服务器阶段统一验证） |
 
 | 环境 | 起始层级 | 用途与代表工具 |
 | --- | --- | --- |
+| `slim` | slim | 智能体运行时底座：Python 3.12（Polars/DuckDB/AnnData/rdata/scipy/sklearn/docx/pptx/pdfplumber/mcp）、基础 R 4.5（tidyverse/data.table/ggplot2/pheatmap/survival/arrow/ragg）、Node.js 22 LTS + pnpm、uv/uvx、rg/fd/jq/yq/seqkit/csvtk/tmux/ssh/rsync（不含 Bioconductor、编译链与重型生信栈） |
 | `bio` | core | Python 3.12、R 4.5、Bioconductor 3.22、Jupyter、Scanpy、LIANA、CellRank、pertpy、Seurat 5、Signac、DEqMS、RDKit、OpenSlide、FAISS、ripgrep、samtools |
 | `qc` | core | FastQC、MultiQC、fastp、Cutadapt、UMI-tools |
 | `align` | core | BWA、Bowtie 2、HISAT2、STAR、minimap2、Picard、Qualimap |
@@ -47,6 +49,7 @@ bioenv 是面向科研分析和 Agent 的通用生信容器。Pixi 锁定 `linux
 | 公共参考数据库（如 NAS `生物信息参考数据库_bioenv_refs/`） | `/refs` | 只读（`:ro`） | 须将包含 `MANIFEST.yaml` 的根目录直接挂到 `/refs:ro`，供 `bioenv refs` 自动识别 |
 | 项目输入、脚本与分析输出 | `/workspace` | 读写 | 容器默认工作目录；外部 Agent 沙箱也可按宿主机**同绝对路径**挂载，或将只读原始测序数据单独挂为 `:ro` 目录 |
 | 大体积中间临时文件（可选） | `/scratch` | 读写 | 当排序、比对、组装等中间文件超过 `/tmp` 内存盘上限时，挂载宿主机高速本地盘并传 `-e TMPDIR=/scratch` |
+| 智能体配置与状态目录（仅 `slim` 推荐） | `/home/analyst` | 读写 | 持久化智能体会话、Skills、`uv`/`npm` 缓存等；与 `core`/`full` 共享同一 `/workspace` 与 `/refs:ro` |
 
 ### 启动与调用
 
@@ -60,9 +63,14 @@ docker run -d --name bioenv-task --user "$(id -u):$(id -g)" \
   --read-only --tmpfs /tmp:rw,nosuid,nodev,mode=1777 \
   -v "$PWD/workspace:/workspace" \
   -v "$PWD/refs:/refs:ro" \
-  bioenv:0.4.1-core
-# 需要全量工具或大临时盘时，改用 bioenv:0.4.1-full 并追加：
+  bioenv:0.5.0-core
+# 需要全量工具或大临时盘时，改用 bioenv:0.5.0-full 并追加：
 #   -v "/宿主机/高速临时盘:/scratch" -e TMPDIR=/scratch
+# 启动智能体常驻运行时（受控联网 + 可写 $HOME）：
+# docker run -d --name bioenv-agent --user "$(id -u):$(id -g)" \
+#   --read-only --tmpfs /tmp:rw,nosuid,nodev,mode=1777 \
+#   -v "$PWD/workspace:/workspace" -v "$PWD/refs:/refs:ro" \
+#   -v "$PWD/agent-home:/home/analyst" bioenv:0.5.0-slim
 ```
 
 Agent 从宿主机通过 `docker exec` 发起任务。登录 shell（`bash -lc`）会自动经 `/etc/profile.d/bioenv.sh` 初始化线程数、可写缓存目录、任务级库路径与 `bio` 激活环境；不走登录 shell 时，也可显式通过 `/opt/bioenv/scripts/entrypoint.sh` 启动。
@@ -72,6 +80,9 @@ docker exec bioenv-task bioenv info --json
 docker exec bioenv-task bioenv list --domain qc
 docker exec bioenv-task bioenv which STAR
 docker exec bioenv-task bioenv refs --json
+# 在 slim 运行时内还可查询远端 core/full 计算层目录：
+# docker exec bioenv-agent bioenv list --remote --domain align
+# docker exec bioenv-agent bioenv which STAR
 docker exec -w /workspace bioenv-task bash -lc 'python analysis.py'
 ```
 
@@ -91,12 +102,13 @@ Jupyter 可用 `jupyter kernelspec list` 查看 `python3` 和 `ir` 内核，`ful
 
 ```bash
 python3 -m pip install 'PyYAML>=6,<7'  # 建议在 Python 3.11+ 的虚拟环境中安装
-make validate                        # 本地干跑，覆盖三层镜像 × 两套 Linux 锁定平台
+make validate                        # 本地干跑，覆盖四层镜像 × 两套 Linux 锁定平台
 shellcheck -x scripts/env.sh scripts/entrypoint.sh
+make build-slim && make test-slim
 make build-core && make test-core
 make build-full && make test-full
 # make build-dl                          # dl 层当前暂不发布，待 GPU 服务器阶段统一构建验证
-make export-core                         # dist/ 中的镜像 tar 文件名带锁文件短哈希
+make export-slim                         # dist/ 中的镜像 tar 文件名带锁文件短哈希
 ```
 
 `make validate` 验证 Pixi TOML、工具清单和生成脚本，产出放在临时目录。`make test-core` 和 `make test-full` 在只读、断网容器中运行 CLI/导包冒烟测试和合成数据功能测试。发布镜像时可在各自的原生节点执行 `make build-full PLATFORM=linux/arm64` 或 `PLATFORM=linux/amd64`。在国内网络构建时，可传入 `APT_MIRROR=mirrors.tuna.tsinghua.edu.cn` 与 `BIOCONDUCTOR_MIRROR=https://mirrors.westlake.edu.cn/bioconductor` 加速系统包与 Bioconductor 注释数据包拉取。CI 或发布构建宜将 Dockerfile 的 `PIXI_IMAGE` 构建参数固定到版本或摘要。

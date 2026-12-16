@@ -20,9 +20,30 @@ x-runtime: &runtime
   network_mode: none
 
 services:
+  bioenv-slim:
+    user: '${BIOENV_UID:-1000}:${BIOENV_GID:-1000}'
+    working_dir: /workspace
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,mode=1777
+    volumes:
+      - type: bind
+        source: ${BIOENV_WORKSPACE:-./workspace}
+        target: /workspace
+      - type: bind
+        source: ${BIOENV_REFS_DIR:-./refs}
+        target: /refs
+        read_only: true
+      - type: bind
+        source: ${BIOENV_AGENT_HOME:-./agent-home}
+        target: /home/analyst
+    cpus: ${BIOENV_SLIM_CPUS:-2}
+    mem_limit: ${BIOENV_SLIM_MEMORY:-4g}
+    pids_limit: ${BIOENV_SLIM_PIDS:-512}
+    image: ${BIOENV_IMAGE:-bioenv}:${BIOENV_VERSION:-0.5.0}-slim
   bioenv-core:
     <<: *runtime
-    image: ${BIOENV_IMAGE:-bioenv}:${BIOENV_VERSION:-0.4.1}-core
+    image: ${BIOENV_IMAGE:-bioenv}:${BIOENV_VERSION:-0.5.0}-core
   bioenv-full:
     <<: *runtime
-    image: ${BIOENV_IMAGE:-bioenv}:${BIOENV_VERSION:-0.4.1}-full
+    image: ${BIOENV_IMAGE:-bioenv}:${BIOENV_VERSION:-0.5.0}-full

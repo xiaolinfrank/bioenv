@@ -33,8 +33,21 @@ def run_checks(manifest, cwd):
             print(f"FAIL  {name}: exit {result.returncode}, expected {list(ok_codes)}", flush=True)
             print((result.stdout + result.stderr)[-4000:])
 
-    for command in (["info", "--json"], ["envs", "--json"], ["list", "--domain", "qc", "--json"],
-                    ["which", "fastp"], ["refs", "--json"], ["doctor"]):
+    if manifest["tier"] == "slim":
+        bioenv_probes = (
+            ["info", "--json"], ["envs", "--json"],
+            ["list", "--domain", "runtime", "--json"],
+            ["list", "--remote", "--domain", "qc", "--json"],
+            ["which", "node"], ["which", "STAR"], ["which", "vina"], ["which", "DESeq2"],
+            ["refs", "--json"], ["doctor"],
+        )
+    else:
+        bioenv_probes = (
+            ["info", "--json"], ["envs", "--json"],
+            ["list", "--domain", "qc", "--json"],
+            ["which", "fastp"], ["refs", "--json"], ["doctor"],
+        )
+    for command in bioenv_probes:
         check("bioenv " + " ".join(command), [BIOENV, *command])
 
     for tool in manifest["cli_tools"]:
@@ -46,7 +59,7 @@ def run_checks(manifest, cwd):
                 binary = tool["invocation"] if mode == "wrapper" else tool["binary"]
                 probe = shlex.quote(binary) + " " + remainder
         command = ["bash", "-c", probe]
-        if mode == "run" or env == "bio":
+        if mode == "run" or env in {"bio", "slim"}:
             command = [BIOENV, "run", env, "--", *command]
         check(f"CLI {env}/{name}", command, tool["ok_codes"])
 

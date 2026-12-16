@@ -4,7 +4,7 @@ ARG PIXI_IMAGE=ghcr.io/prefix-dev/pixi:latest
 ARG UBUNTU_IMAGE=ubuntu:24.04
 ARG APT_MIRROR=
 ARG BIOCONDUCTOR_MIRROR=
-ARG BIOENV_VERSION=0.4.1
+ARG BIOENV_VERSION=0.5.0
 ARG LOCK_SHA=unknown
 # Docker forwards HTTP_PROXY and HTTPS_PROXY as predefined build arguments.
 
@@ -270,6 +270,57 @@ ENV XDG_CACHE_HOME=/tmp/.cache \
 LABEL org.opencontainers.image.title="bioenv-dl" \
       org.opencontainers.image.version="${BIOENV_VERSION}" \
       org.opencontainers.image.description="Full bioinformatics environments and CPU deep learning" \
+      org.opencontainers.image.revision="${LOCK_SHA}"
+USER analyst
+WORKDIR /workspace
+
+# ---------- Tier 0: slim (Agent runtime + lightweight Python/R/Node.js, parallel fork from base-os) ----------
+FROM base-os AS slim-env
+ARG APT_MIRROR
+RUN if [ -n "$APT_MIRROR" ] && [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then \
+        sed -i -E "s#https?://(ports|archive|security)\.ubuntu\.com#http://${APT_MIRROR}#g" /etc/apt/sources.list.d/ubuntu.sources; \
+    fi \
+    && apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        openssh-client rsync tmux patch diffutils lsof tree dnsutils iproute2 netcat-openbsd \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /opt/bioenv
+COPY pixi.toml pixi.lock ./
+RUN --mount=type=cache,id=bioenv-rattler,target=/root/.cache/rattler/cache \
+    RATTLER_CACHE_DIR=/root/.cache/rattler/cache \
+    PIXI_CACHE_DIR=/root/.cache/rattler/cache \
+    /opt/bioenv/bin/pixi install --locked --run-post-link-scripts -e slim
+
+FROM slim-env AS slim
+ARG BIOENV_VERSION
+ARG LOCK_SHA
+WORKDIR /opt/bioenv
+COPY tools.yaml ./
+COPY scripts/ ./scripts/
+COPY tests/ ./tests/
+RUN <<'BUILD'
+set -eu
+export PYTHONDONTWRITEBYTECODE=1
+.pixi/envs/slim/bin/python scripts/gen_wrappers.py --tier slim --pixi-bin /opt/bioenv/bin/pixi
+.pixi/envs/slim/bin/python scripts/gen_manifest.py --tier slim --version "$BIOENV_VERSION"
+chmod +x scripts/bioenv scripts/entrypoint.sh
+ln -sf ../scripts/bioenv bin/bioenv
+BUILD
+ENV PATH=/opt/bioenv/.pixi/envs/slim/bin:/opt/bioenv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    XDG_CACHE_HOME=/tmp/.cache \
+    NUMBA_CACHE_DIR=/tmp/.cache/numba \
+    MPLCONFIGDIR=/tmp/.cache/matplotlib \
+    FONTCONFIG_CACHE=/tmp/.cache/fontconfig \
+    PIXI_CACHE_DIR=/tmp/.cache/pixi \
+    UV_CACHE_DIR=/tmp/.cache/uv \
+    NPM_CONFIG_CACHE=/tmp/.cache/npm \
+    NPM_CONFIG_PREFIX=/home/analyst/.npm-global \
+    PNPM_HOME=/home/analyst/.local/share/pnpm \
+    HOME=/home/analyst \
+    BIOENV_TIER=slim BIOENV_VERSION=${BIOENV_VERSION}
+LABEL org.opencontainers.image.title="bioenv-slim" \
+      org.opencontainers.image.version="${BIOENV_VERSION}" \
+      org.opencontainers.image.description="Lightweight agent runtime with Python 3.12, base R 4.5, Node.js 22 LTS and remote bioenv catalog" \
       org.opencontainers.image.revision="${LOCK_SHA}"
 USER analyst
 WORKDIR /workspace

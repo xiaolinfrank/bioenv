@@ -32,12 +32,15 @@ if [[ -z ${BIOENV_ENV_INITIALIZED:-} ]]; then
     export FONTCONFIG_CACHE="${FONTCONFIG_CACHE:-$XDG_CACHE_HOME/fontconfig}"
     export PIXI_CACHE_DIR="${PIXI_CACHE_DIR:-$XDG_CACHE_HOME/pixi}"
     export UV_CACHE_DIR="${UV_CACHE_DIR:-$XDG_CACHE_HOME/uv}"
-    mkdir -p "$XDG_CACHE_HOME" "$NUMBA_CACHE_DIR" "$MPLCONFIGDIR" "$FONTCONFIG_CACHE" "$PIXI_CACHE_DIR" "$UV_CACHE_DIR" 2>/dev/null || true
+    export NPM_CONFIG_CACHE="${NPM_CONFIG_CACHE:-$XDG_CACHE_HOME/npm}"
+    mkdir -p "$XDG_CACHE_HOME" "$NUMBA_CACHE_DIR" "$MPLCONFIGDIR" "$FONTCONFIG_CACHE" "$PIXI_CACHE_DIR" "$UV_CACHE_DIR" "$NPM_CONFIG_CACHE" 2>/dev/null || true
 
     if [[ ! -d ${HOME:-} || ! -w ${HOME:-} ]]; then
         export HOME=/tmp/home
         mkdir -p "$HOME" 2>/dev/null || true
     fi
+    export NPM_CONFIG_PREFIX="${NPM_CONFIG_PREFIX:-$HOME/.npm-global}"
+    export PNPM_HOME="${PNPM_HOME:-$HOME/.local/share/pnpm}"
 
     _bioenv_root=${BIOENV_ROOT:-/opt/bioenv}
     if [[ ${BIOENV_BENCHMARK_MODE:-0} == 1 ]]; then
@@ -57,7 +60,7 @@ if [[ -z ${BIOENV_ENV_INITIALIZED:-} ]]; then
         fi
         # Let R expand %p and %v to keep the main and legacy R libraries separate.
         export R_LIBS_USER="$_bioenv_task_lib/R/%p/%v"
-        for _bioenv_r_bin in "$_bioenv_root"/.pixi/envs/{bio,r-legacy}/bin/Rscript; do
+        for _bioenv_r_bin in "$_bioenv_root"/.pixi/envs/{bio,r-legacy,slim}/bin/Rscript; do
             if [[ -x $_bioenv_r_bin ]]; then
                 _bioenv_r_lib=$("$_bioenv_r_bin" --vanilla -e 'cat(Sys.getenv("R_LIBS_USER"))' 2>/dev/null || true)
                 if [[ -n $_bioenv_r_lib ]]; then
@@ -71,6 +74,9 @@ if [[ -z ${BIOENV_ENV_INITIALIZED:-} ]]; then
     if [[ -r $_bioenv_root/activate/bio.sh ]]; then
         # shellcheck disable=SC1091
         source "$_bioenv_root/activate/bio.sh"
+    elif [[ -r $_bioenv_root/activate/slim.sh ]]; then
+        # shellcheck disable=SC1091
+        source "$_bioenv_root/activate/slim.sh"
     fi
 
     export BIOENV_ENV_INITIALIZED=1

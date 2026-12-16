@@ -1,10 +1,12 @@
 schema_version: 1
 tiers:
+  slim: [slim]
   core: [bio, qc, align, rnaquant, fetch, wf]
   full: [bio, qc, align, rnaquant, fetch, wf, r-legacy, variant, epi, seq, asm, longread, gatk, meta, hic, chem, bakta, checkm2, vep, sv-manta, sc-ext, assay]
   dl: [bio, qc, align, rnaquant, fetch, wf, r-legacy, variant, epi, seq, asm, longread, gatk, meta, hic, chem, bakta, checkm2, vep, sv-manta, sc-ext, assay, dl]
 
 environments:
+  slim: {tier: slim, role: runtime, summary: '智能体常驻运行时与轻量分析环境：Python 3.12、基础 R 4.5、Node.js 22 LTS、数据探查与报告工具'}
   bio: {tier: core, role: analysis, summary: '主分析环境，Python 3.12、R 4.5、Bioconductor 3.22 与组学、单细胞、蛋白组、病理及文档解析库'}
   qc: {tier: core, role: tools, summary: '测序读段质控、剪切与 UMI 处理'}
   align: {tier: core, role: tools, summary: '短读段和长读段比对、比对文件质控'}
@@ -32,6 +34,32 @@ environments:
 # package 对应 Pixi 依赖名。name 是目录中的唯一命令名。
 # 对共用工具，使用 bioenv run <env> 可调用指定环境内的版本。
 cli_tools:
+  # ---------- slim 智能体运行时基础命令 ----------
+  - {name: python, env: slim, domain: general, version_cmd: 'python --version', description: '运行轻量 Python 探查、统计与脚本', example: 'python explore.py'}
+  - {name: R, env: slim, package: r-base, domain: general, version_cmd: 'R --version', description: '启动基础 R 4.5 交互环境', example: 'R --vanilla'}
+  - {name: Rscript, env: slim, package: r-base, domain: general, version_cmd: 'Rscript --version', description: '运行基础 R 统计与绘图脚本', example: 'Rscript plot.R'}
+  - {name: node, env: slim, package: nodejs, domain: runtime, version_cmd: 'node --version', description: '运行 Node.js 22 LTS 智能体与脚本', example: 'node -v'}
+  - {name: npm, env: slim, package: nodejs, domain: runtime, version_cmd: 'npm --version', description: '管理 Node.js 依赖', example: 'npm --version'}
+  - {name: npx, env: slim, package: nodejs, domain: runtime, version_cmd: 'npx --version', description: '按需执行 Node.js CLI 或本地 MCP Server', example: 'npx --yes --version'}
+  - {name: pnpm, env: slim, domain: runtime, version_cmd: 'pnpm --version', description: '高效管理 Node.js 依赖', example: 'pnpm --version'}
+  - {name: pip, env: slim, domain: runtime, version_cmd: 'pip --version', description: '查询 Python 包状态', example: 'pip list'}
+  - {name: uv, env: slim, domain: runtime, version_cmd: 'uv --version', description: '管理任务级 Python 临时依赖与虚拟环境', example: 'uv run --no-project --with tabulate python script.py'}
+  - {name: uvx, env: slim, package: uv, domain: runtime, version_cmd: 'uvx --version', description: '临时运行 Python CLI 或本地 stdio MCP Server', example: 'uvx --version'}
+  - {name: rg, env: slim, package: ripgrep, domain: general, version_cmd: 'rg --version', description: '高速正则搜索代码、日志与大文本', example: 'rg "TP53" results/'}
+  - {name: fd, env: slim, package: fd-find, domain: general, version_cmd: 'fd --version', description: '快速查找工作区与参考目录文件', example: 'fd -e tsv /workspace'}
+  - {name: jq, env: slim, domain: general, version_cmd: 'jq --version', description: '查询和转换 JSON', example: 'jq . tools.json'}
+  - {name: yq, env: slim, domain: general, version_cmd: 'yq --version', description: '查询和转换 YAML（如 /refs/MANIFEST.yaml）', example: 'yq -r ".datasets | keys[]" /refs/MANIFEST.yaml'}
+  - {name: seqkit, env: slim, domain: inspect, version_cmd: 'seqkit version', description: '快速统计、抽样与检查 FASTA/FASTQ', example: 'seqkit stats reads.fq.gz'}
+  - {name: csvtk, env: slim, domain: inspect, version_cmd: 'csvtk version', description: '高速探查与处理 CSV/TSV 表', example: 'csvtk headers table.tsv'}
+  - {name: pandoc, env: slim, domain: report, version_cmd: 'pandoc --version', description: '转换 Markdown/HTML/DOCX/PDF 报告格式', example: 'pandoc report.md -o report.html'}
+  - {name: weasyprint, env: slim, domain: report, version_cmd: 'weasyprint --version', description: '将 HTML 报告渲染为 PDF', example: 'weasyprint report.html report.pdf'}
+  - {name: pdftoppm, env: slim, package: poppler, domain: report, version_cmd: 'pdftoppm -v', description: '将 PDF 渲染为 PNG 供多模态视觉自检', example: 'pdftoppm -png -r 150 report.pdf page'}
+  - {name: sqlite3, env: slim, package: sqlite, domain: runtime, version_cmd: 'sqlite3 --version', description: '查询 SQLite 状态库或 ChEMBL 等本地库', example: 'sqlite3 state.db ".tables"'}
+  - {name: git, env: slim, domain: runtime, version_cmd: 'git --version', description: '代码版本管理', example: 'git status --short'}
+  - {name: git-lfs, env: slim, domain: runtime, version_cmd: 'git-lfs version', description: '查看 Git LFS 大文件指针', example: 'git lfs ls-files'}
+  - {name: pigz, env: slim, domain: general, version_cmd: 'pigz --version', description: '并行 gzip 压缩与解压', example: 'pigz -dc reads.fq.gz | head'}
+  - {name: zstd, env: slim, domain: general, version_cmd: 'zstd --version', description: 'Zstandard 压缩与解压', example: 'zstd -k table.tsv'}
+  # ---------- core / full / dl 计算层命令 ----------
   - {name: python, env: bio, domain: general, version_cmd: 'python --version', description: '运行 Python 分析脚本', example: 'python analysis.py'}
   - {name: R, env: bio, package: r-base, domain: general, version_cmd: 'R --version', description: '启动主环境的 R', example: 'R --vanilla'}
   - {name: Rscript, env: bio, package: r-base, domain: general, version_cmd: 'Rscript --version', description: '运行 R 脚本', example: 'Rscript analysis.R'}
@@ -187,6 +215,40 @@ cli_tools:
 
 # import/library 名 -> Pixi 包名（大小写与命名空间按实际调用填写）。
 python_packages:
+  slim:
+    numpy: numpy
+    pandas: pandas
+    polars: polars
+    pyarrow: pyarrow
+    duckdb: python-duckdb
+    scipy: scipy
+    sklearn: scikit-learn
+    statsmodels: statsmodels
+    matplotlib: matplotlib
+    seaborn: seaborn
+    plotly: plotly
+    matplotlib_venn: matplotlib-venn
+    cairosvg: cairosvg
+    PIL: pillow
+    pypdf: pypdf
+    pdfplumber: pdfplumber
+    docx: python-docx
+    pptx: python-pptx
+    openpyxl: openpyxl
+    xlrd: xlrd
+    h5py: h5py
+    anndata: anndata
+    rdata: rdata
+    lifelines: lifelines
+    networkx: networkx
+    Bio: biopython
+    pysam: pysam
+    httpx: httpx
+    aiohttp: aiohttp
+    websockets: websockets
+    pydantic: pydantic
+    dotenv: python-dotenv
+    mcp: mcp
   bio:
     numpy: numpy
     pandas: pandas
@@ -250,6 +312,25 @@ python_packages:
     cellpose: cellpose
     esm: fair-esm
 r_packages:
+  slim:
+    tidyverse: r-tidyverse
+    data.table: r-data.table
+    ggplot2: r-tidyverse
+    pheatmap: r-pheatmap
+    ggpubr: r-ggpubr
+    ggrepel: r-ggrepel
+    patchwork: r-patchwork
+    cowplot: r-cowplot
+    ragg: r-ragg
+    survival: r-survival
+    survminer: r-survminer
+    rstatix: r-rstatix
+    janitor: r-janitor
+    readxl: r-readxl
+    writexl: r-writexl
+    openxlsx: r-openxlsx
+    arrow: r-arrow
+    jsonlite: r-jsonlite
   bio:
     BiocManager: r-biocmanager
     DESeq2: bioconductor-deseq2

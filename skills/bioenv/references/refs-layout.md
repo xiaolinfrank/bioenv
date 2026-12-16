@@ -1,6 +1,6 @@
 # `/refs` 参考数据与离线运行
 
-参考数据由平台以只读卷挂载到 `/refs`（对应共享 NAS 的 `生物信息参考数据库_bioenv_refs/`，当前学术科研全量分级目录由仓库 `refs-catalog/catalog.yaml` 与 `scripts/manage_refs.py` 维护）。下面展示标准四级目录结构，实际可用条目、路径与落盘状态一律以 `/refs/MANIFEST.yaml` 为准。
+参考数据由平台以只读卷挂载到 `/refs`（对应共享 NAS 的 `生物信息参考数据库_bioenv_refs/`，当前学术科研全量分级目录由仓库 `refs-catalog/catalog.yaml` 与 `scripts/manage_refs.py` 维护）。`slim` 运行时与 `core` / `full` 计算层挂载同一份 `/refs:ro`，智能体可直接在 `slim` 内运行 `bioenv refs`、用 `jq`/`yq`/Python 查询 `MANIFEST.yaml` 并读取轻量 GMT/Marker/配体-受体 CSV，无需为查参考库先拉起计算容器。下面展示标准四级目录结构，实际可用条目、路径与落盘状态一律以 `/refs/MANIFEST.yaml` 为准。
 
 ```text
 /refs/

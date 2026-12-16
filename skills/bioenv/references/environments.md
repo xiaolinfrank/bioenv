@@ -1,11 +1,12 @@
 # bioenv 镜像层级与锁定版本
 
-环境及直接依赖以 `pixi.toml` v0.4.1 为准，表中版本取自 `docs/research/lock_summary.txt`。同一单元格内并列两值时，顺序为 `linux-64` / `linux-aarch64`。锁文件摘要包含部分传递依赖，实际镜像的命令、版本和包装映射通过 `bioenv info`、`bioenv list` 与 `bioenv which` 确认。
+环境及直接依赖以 `pixi.toml` v0.5.0 为准，表中版本取自 `docs/research/lock_summary.txt`。同一单元格内并列两值时，顺序为 `linux-64` / `linux-aarch64`。锁文件摘要包含部分传递依赖，实际镜像的命令、版本和包装映射通过 `bioenv info`、`bioenv list`（`slim` 中可用 `--remote`）与 `bioenv which` 确认。
 
 ## 镜像层级
 
 | 层级 | 新增环境 | 累计环境数 |
 |---|---|---:|
+| `slim` | `slim`（独立平行分支，智能体运行时与轻量分析） | 1 |
 | `core` | `bio`、`qc`、`align`、`rnaquant`、`fetch`、`wf` | 6 |
 | `full` | `r-legacy`、`variant`、`epi`、`seq`、`asm`、`longread`、`gatk`、`meta`、`hic`、`chem`、`bakta`、`checkm2`、`vep`、`sv-manta`、`sc-ext`、`assay` | 22 |
 | `dl` | `dl`（CPU，**暂不发布**，保留锁文件定义，待 GPU 服务器阶段统一构建验证） | 23 |
@@ -16,6 +17,7 @@
 
 | 环境 | 首次提供 | 锁定运行时与关键版本 | 工具与库 | 隔离原因 | 调用方式 |
 |---|---|---|---|---|---|
+| `slim` | `slim` | Python 3.12.16、R 4.5.3、Node.js 22.23.5、pnpm 10.33.1、NumPy 2.5.5、pandas 2.3.3、AnnData 0.13.5、pysam 0.24.1、mcp 2.3.0 | Polars、DuckDB、Arrow、rdata、scipy、sklearn、lifelines、matplotlib/seaborn/plotly、docx/pptx/pypdf/pdfplumber/poppler、pandoc/weasyprint、tidyverse、data.table、pheatmap、survival、r-arrow、ragg、seqkit、csvtk、rg/fd/jq/yq、uv/uvx、tmux/ssh/rsync | 智能体常驻运行时与轻量分析底座；与 `bio` 对齐 Python 3.12 / R 4.5 / pandas 2.3 主版本，剥离 Bioconductor、编译链与重型生信工具以控制体量，内置 `remote-catalog.json` 指引投送 `core`/`full` | `python`、`Rscript`、`node`、`bioenv list --remote`、`bioenv which <tool>` |
 | `bio` | `core` | Python 3.12.16、R 4.5.3、Bioconductor 3.22、NumPy 2.5.5、Seurat 5.5.1、Signac 1.17.1、DESeq2 1.50.2、DEqMS 1.28.0、clusterProfiler 4.18.4、Scanpy 1.12.5、LIANA 2.0.0、CellRank 2.4.0、pertpy 1.4.0、RDKit 2026.09.3 | Jupyter、rpy2、reticulate、tiledbsoma、cellxgene-census、FAISS、OpenSlide、pypdf/pdfplumber/tesseract、ripgrep、pyBigWig、hmmlearn、GEOparse、edgeR、limma、fgsea、WGCNA、ComplexHeatmap、OpenMM、samtools、bcftools、bedtools、seqkit、uv | R/Python 联合运行；常用组学、单细胞（含离线细胞通讯 LIANA）、病理、蛋白组与文档解析共用同一环境 | `python script.py`、`Rscript script.R`、`rg`、`samtools` |
 | `r-legacy` | `full` | R 4.3.3、Bioconductor 3.18、Seurat 4.4.0、DESeq2 1.42.0、clusterProfiler 4.10.0；传递依赖 Python 3.13.16 | Seurat v4、harmony、WGCNA、msigdbr、scater、scran、ComplexHeatmap | 保留老论文脚本所需的 R、Bioconductor 与 Seurat API | `bioenv run r-legacy Rscript script.R` |
 | `qc` | `core` | Python 3.12.16、OpenJDK 27.0.1.1、NumPy 2.5.5 | FastQC、MultiQC、fastp、cutadapt、Trim Galore、Trimmomatic、seqkit、seqtk、UMI-tools | 独立保留质控工具的 Java 与 Python 依赖 | `fastqc`、`fastp`、`multiqc` |

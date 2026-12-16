@@ -21,7 +21,8 @@ THREAD_VARS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
 
 def load_manifest():
     data = json.loads((ROOT / "tools.json").read_text(encoding="utf-8"))
-    if data["schema_version"] != 1 or "bio" not in data["environments"]:
+    primary = "slim" if data.get("tier") == "slim" else "bio"
+    if data["schema_version"] != 1 or primary not in data["environments"]:
         raise ValueError("Unsupported or incomplete tools.json")
     names = set()
     for tool in data["cli_tools"]:
@@ -29,6 +30,13 @@ def load_manifest():
             raise ValueError(f"Duplicate tool or unknown environment: {tool['name']}")
         names.add(tool["name"])
     return data
+
+
+def load_remote_catalog():
+    path = ROOT / "remote-catalog.json"
+    if not path.is_file():
+        return None
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def output_json(data):
@@ -54,18 +62,29 @@ def refs_status():
 
 
 def info(args, data):
-    versions = data["environments"]["bio"]["key_versions"]
+    primary = "slim" if data.get("tier") == "slim" else "bio"
+    versions = data["environments"][primary]["key_versions"]
     result = {key: data[key] for key in ("bioenv_version", "tier", "platform", "lock_sha256", "lock_sha256_full")}
     result.update(architecture=platform.machine(), environments=list(data["environments"]),
                   python=versions.get("python"), r=versions.get("r-base"),
-                  bioconductor=versions.get("bioconductor-biocversion"), refs=refs_status())
+                  bioconductor=versions.get("bioconductor-biocversion"),
+                  nodejs=versions.get("nodejs"),
+                  remote_catalog=(ROOT / "remote-catalog.json").is_file(),
+                  refs=refs_status())
     if args.json:
         output_json(result)
     else:
         print(f"bioenv {result['bioenv_version']} · {result['tier']} · {result['platform']} ({result['architecture']})")
         print(f"Lock SHA-256: {result['lock_sha256']} ({result['lock_sha256_full']})")
-        print(f"Python {result['python']} · R {result['r']} · Bioconductor {result['bioconductor']}")
+        rt_parts = [f"Python {result['python']}", f"R {result['r']}"]
+        if result["bioconductor"]:
+            rt_parts.append(f"Bioconductor {result['bioconductor']}")
+        if result["nodejs"]:
+            rt_parts.append(f"Node.js {result['nodejs']}")
+        print(" · ".join(rt_parts))
         print("Environments:", ", ".join(result["environments"]))
+        if result["remote_catalog"]:
+            print("Remote compute catalog: available (use `bioenv list --remote` or `bioenv which <tool>`)")
         print(f"Refs: {REFS} {'mounted' if result['refs']['mounted'] else 'not mounted'}")
 
 
@@ -79,6 +98,23 @@ def envs(args, data):
 
 
 def list_tools(args, data):
+    if getattr(args, "remote", False):
+        remote = load_remote_catalog()
+        if remote is None:
+            raise ValueError("Remote compute catalog is only bundled in the slim tier")
+        selected = []
+        for tool in remote["cli_tools"]:
+            searchable = " ".join(tool[key] for key in ("name", "binary", "description")).casefold()
+            if (args.domain is None or tool["domain"] == args.domain) and (
+                args.env is None or tool["env"] == args.env
+            ) and (args.tier is None or tool["tier"] == args.tier) and args.filter.casefold() in searchable:
+                selected.append(tool)
+        if args.json:
+            output_json(selected)
+        else:
+            for tool in selected:
+                print(f"{tool['name']:27} {tool['tier']:5} {tool['env']:10} {tool['domain']:10} {tool['description']}")
+        return
     selected = []
     for tool in data["cli_tools"]:
         searchable = " ".join(tool[key] for key in ("name", "binary", "description")).casefold()
@@ -94,18 +130,34 @@ def list_tools(args, data):
 
 
 def wrapper_path(tool):
-    if tool["env"] != "bio" and tool["invocation_mode"] in {"direct", "wrapper"}:
+    if tool["env"] not in {"bio", "slim"} and tool["invocation_mode"] in {"direct", "wrapper"}:
         return ROOT / "bin" / tool["name"]
     return None
 
 
 def which(args, data):
     tool = next((tool for tool in data["cli_tools"] if tool["name"] == args.tool), None)
-    if tool is None:
-        raise ValueError(f"Unknown tool: {args.tool}")
-    binary = prefix(tool["env"]) / "bin" / tool["binary"]
-    print(f"Environment: {tool['env']}\nWrapper: {wrapper_path(tool) or '—'}\n"
-          f"Binary: {binary}\nInvocation: {tool['invocation']}")
+    if tool is not None:
+        binary = prefix(tool["env"]) / "bin" / tool["binary"]
+        print(f"Location: local\nEnvironment: {tool['env']}\nWrapper: {wrapper_path(tool) or '—'}\n"
+              f"Binary: {binary}\nInvocation: {tool['invocation']}")
+        return
+    remote = load_remote_catalog()
+    if remote is not None:
+        rtool = next((t for t in remote["cli_tools"] if t["name"] == args.tool), None)
+        if rtool is not None:
+            print(f"Location: remote\nCompute tier: {rtool['tier']}\nEnvironment: {rtool['env']}\n"
+                  f"Invocation: {rtool['invocation']}\nVersion: {rtool['resolved_package_version']}\n"
+                  f"Description: {rtool['description']}")
+            return
+        for kind, label in (("python_packages", "Python package"), ("r_packages", "R package")):
+            for env, info_map in remote[kind].items():
+                for pkg_name, ver in info_map["packages"].items():
+                    if pkg_name.casefold() == args.tool.casefold():
+                        print(f"Location: remote ({label})\nCompute tier: {info_map['tier']}\n"
+                              f"Environment: {env}\nPackage: {pkg_name} ({ver})")
+                        return
+    raise ValueError(f"Unknown tool: {args.tool}")
 
 
 def run(args, data):
@@ -218,6 +270,10 @@ def doctor(_args, data):
             if not path.is_file() or not os.access(path, os.X_OK):
                 bad.append(tool["name"])
     checks.append(("FAIL" if bad else "PASS", f"Executable wrappers ({count})" + (": " + ", ".join(bad) if bad else "")))
+    if data.get("tier") == "slim":
+        remote = load_remote_catalog()
+        checks.append(("PASS" if remote and remote.get("cli_tools") else "FAIL",
+                       f"Remote compute catalog ({len(remote['cli_tools']) if remote else 0} CLI entries)"))
     for state, detail in checks:
         print(f"{state:4}  {detail}")
     return int(any(state == "FAIL" for state, _ in checks))
@@ -234,6 +290,9 @@ def main():
             subparser.add_argument("filter", nargs="?", default="")
             subparser.add_argument("--domain")
             subparser.add_argument("--env")
+            subparser.add_argument("--tier", choices=("core", "full"))
+            subparser.add_argument("--remote", action="store_true",
+                                   help="Query bundled core/full compute catalog from slim runtime")
     subparser = subparsers.add_parser("which")
     subparser.set_defaults(handler=which)
     subparser.add_argument("tool")

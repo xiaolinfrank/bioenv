@@ -21,7 +21,7 @@ from gen_wrappers import ROOT, TIERS, binary_name, load_tools, shadows_bio, want
 
 PLATFORMS = {"x86_64": "linux-64", "amd64": "linux-64",
              "arm64": "linux-aarch64", "aarch64": "linux-aarch64"}
-KEY_PACKAGES = ("python", "r-base", "bioconductor-biocversion", "r-seurat", "openjdk", "pytorch")
+KEY_PACKAGES = ("python", "r-base", "nodejs", "bioconductor-biocversion", "r-seurat", "openjdk", "pytorch")
 
 
 def normalize(name):
@@ -64,13 +64,23 @@ def package_index(lock, platform_name, active):
 
 
 def markdown(manifest):
+    if manifest["tier"] == "slim":
+        hint = (
+            "`bioenv info --json` 查看本机运行时版本。`bioenv list` 查本地轻量工具，"
+            "`bioenv list --remote` 查可投送的 `core`/`full` 计算层工具。"
+            "`bioenv which STAR` 可直接定位远端所属层级与环境。`bioenv refs` 查看 `/refs` 参考数据。"
+        )
+    else:
+        hint = (
+            "`bioenv info --json` 查看环境版本。`bioenv list --domain qc` 按领域查命令。"
+            "`bioenv which bwa` 查看入口。`bioenv run align -- bwa` 指定环境。"
+            "`bioenv refs` 查看本地参考数据。`bioenv doctor` 检查运行配置。"
+        )
     lines = [
         "# bioenv 工具目录", "",
         f"`{manifest['bioenv_version']}` · `{manifest['tier']}` · `{manifest['platform']}` · "
         f"锁文件 `{manifest['lock_sha256']}`", "",
-        "`bioenv info --json` 查看环境版本。`bioenv list --domain qc` 按领域查命令。",
-        "`bioenv which bwa` 查看入口。`bioenv run align -- bwa` 指定环境。",
-        "`bioenv refs` 查看本地参考数据。`bioenv doctor` 检查运行配置。", "",
+        hint, "",
         "## 环境", "", "| 环境 | 角色 | 用途 | 关键版本 |", "| --- | --- | --- | --- |",
     ]
     for env, data in manifest["environments"].items():
@@ -91,6 +101,61 @@ def markdown(manifest):
             versions = ", ".join(f"`{name}` {version}" for name, version in packages.items())
             lines.append(f"- `{env}` · {versions}")
     return "\n".join(lines) + "\n"
+
+
+def build_remote_catalog(tools, lock, platform_name, version, digest):
+    """Build a static catalog of core/full compute environments for slim runtime routing."""
+    compute_envs = tools["tiers"]["full"]
+    core_envs = set(tools["tiers"]["core"])
+    index = package_index(lock, platform_name, compute_envs)
+    remote = {
+        "schema_version": tools["schema_version"],
+        "bioenv_version": version,
+        "platform": platform_name,
+        "lock_sha256": digest[:12],
+        "compute_tiers": ["core", "full"],
+        "environments": {},
+        "cli_tools": [],
+        "python_packages": {},
+        "r_packages": {},
+    }
+    for env in compute_envs:
+        count, packages = index[env]
+        data = tools["environments"][env]
+        remote["environments"][env] = {
+            "tier": "core" if env in core_envs else "full",
+            "role": data["role"],
+            "summary": data["summary"],
+            "package_count": count,
+            "key_versions": {key: packages[normalize(key)] for key in KEY_PACKAGES if normalize(key) in packages},
+        }
+    for tool in tools["cli_tools"]:
+        env, name = tool["env"], tool["name"]
+        if env not in index:
+            continue
+        binary = binary_name(tool, Path("/nonexistent"), dry_run=True)
+        invocation = name if (env == "bio" or wants_wrapper(tool)) else shlex.join(["bioenv", "run", env, binary])
+        package = tool.get("package", name)
+        remote["cli_tools"].append({
+            "name": name,
+            "env": env,
+            "tier": "core" if env in core_envs else "full",
+            "domain": tool["domain"],
+            "description": tool["description"],
+            "example": tool["example"],
+            "binary": binary,
+            "package": package,
+            "resolved_package_version": index[env][1][normalize(package)],
+            "invocation": invocation,
+        })
+    for key in ("python_packages", "r_packages"):
+        for env, names in tools[key].items():
+            if env in index:
+                remote[key][env] = {
+                    "tier": "core" if env in core_envs else "full",
+                    "packages": {name: index[env][1][normalize(package)] for name, package in names.items()},
+                }
+    return remote
 
 
 def generate(args):
@@ -129,7 +194,7 @@ def generate(args):
         prefix = envs_dir / env
         binary = binary_name(tool, prefix, dry_run=not prefix.is_dir())
         collision = wants_wrapper(tool) and shadows_bio(tool, envs_dir)
-        if env == "bio" or (wants_wrapper(tool) and not collision):
+        if env in {"bio", "slim"} or (wants_wrapper(tool) and not collision):
             invocation, mode = name, "direct"
         elif collision and tool.get("override", False):
             invocation, mode = str(root / "bin" / name), "wrapper"
@@ -148,7 +213,12 @@ def generate(args):
     root.mkdir(parents=True, exist_ok=True)
     (root / "tools.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (root / "TOOLS.md").write_text(markdown(result), encoding="utf-8")
-    print(f"{args.tier}/{args.platform}: generated tools.json and TOOLS.md ({len(result['cli_tools'])} CLI entries)")
+    if args.tier == "slim":
+        remote = build_remote_catalog(tools, lock, args.platform, version, digest)
+        (root / "remote-catalog.json").write_text(json.dumps(remote, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"{args.tier}/{args.platform}: generated tools.json, TOOLS.md ({len(result['cli_tools'])} CLI) and remote-catalog.json ({len(remote['cli_tools'])} compute CLI)")
+    else:
+        print(f"{args.tier}/{args.platform}: generated tools.json and TOOLS.md ({len(result['cli_tools'])} CLI entries)")
 
 
 def main():

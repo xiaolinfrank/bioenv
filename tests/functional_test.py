@@ -146,6 +146,121 @@ def java_tool(cwd, env, tool, flag, java_version):
     assert re.search(rf'version "{java_version}(?:[.+-]|\")', stdout + stderr), stdout + stderr
 
 
+SLIM_PYTHON = r"""
+import subprocess
+from pathlib import Path
+
+import anndata as ad
+import docx
+import duckdb
+import matplotlib
+matplotlib.use('Agg')
+from matplotlib import pyplot as plt
+from matplotlib.font_manager import FontProperties
+from matplotlib.ft2font import FT2Font
+import mcp
+import numpy as np
+import pandas as pd
+import polars as pl
+from pptx import Presentation
+import rdata
+
+rng = np.random.default_rng(7)
+df = pd.DataFrame({
+    'sample': [f's{i}' for i in range(20)],
+    'arm': ['ctrl'] * 10 + ['treat'] * 10,
+    'time': rng.integers(5, 60, size=20),
+    'event': rng.integers(0, 2, size=20),
+    'score': rng.normal(10, 2, size=20),
+})
+df.to_parquet('slim_table.parquet', index=False)
+pl_df = pl.read_parquet('slim_table.parquet')
+assert pl_df.shape == (20, 5)
+avg = duckdb.sql("SELECT arm, avg(score) AS m FROM 'slim_table.parquet' GROUP BY arm").fetchall()
+assert len(avg) == 2
+
+adata = ad.AnnData(rng.poisson(5, (30, 12)).astype(np.float32))
+adata.obs['cell_type'] = ['T'] * 15 + ['B'] * 15
+adata.write_h5ad('slim_mini.h5ad')
+backed = ad.read_h5ad('slim_mini.h5ad', backed='r')
+assert backed.shape == (30, 12) and backed.obs['cell_type'].nunique() == 2
+backed.file.close()
+
+doc = docx.Document()
+doc.add_paragraph('bioenv-slim report')
+doc.save('slim.docx')
+prs = Presentation()
+prs.slides.add_slide(prs.slide_layouts[0])
+prs.save('slim.pptx')
+assert Path('slim.docx').stat().st_size > 0 and Path('slim.pptx').stat().st_size > 0
+assert hasattr(rdata, 'read_rds') and hasattr(mcp, '__name__')
+
+title = '轻分析中文测试'
+font_list = subprocess.check_output(['/usr/bin/fc-list', '-f', '%{file}\n', 'Noto Sans CJK SC'], text=True)
+font = next((path for path in sorted(set(font_list.splitlines()))
+             if all(FT2Font(path).get_char_index(ord(char)) for char in title)), None)
+assert font, 'Noto Sans CJK with Chinese glyphs is unavailable'
+fig, ax = plt.subplots()
+ax.plot([1, 2, 3], [3, 5, 4])
+ax.set_title(title, fontproperties=FontProperties(fname=font))
+fig.savefig('slim_python.png')
+assert Path('slim_python.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+"""
+
+SLIM_R = r"""
+suppressPackageStartupMessages({
+  library(arrow)
+  library(data.table)
+  library(ggplot2)
+  library(survival)
+  library(ragg)
+})
+df <- as.data.table(arrow::read_parquet('slim_table.parquet'))
+stopifnot(nrow(df) == 20, all(c('sample', 'arm', 'time', 'event', 'score') %in% names(df)))
+fit <- survival::survfit(survival::Surv(time, event) ~ arm, data = df)
+stopifnot(length(fit$strata) == 2)
+p <- ggplot(df, aes(arm, score)) + geom_boxplot() +
+  labs(title = '基础 R 中文绘图') + theme_minimal(base_family = 'Noto Sans CJK SC')
+ggsave('slim_r.png', p, device = ragg::agg_png, width = 4, height = 3, dpi = 150)
+stopifnot(file.info('slim_r.png')$size > 0)
+"""
+
+
+def slim_runtime_tools(cwd):
+    out, _ = command("slim", "node", "-e", "console.log(JSON.stringify({v: process.version, ok: 2 + 2 === 4}))", cwd=cwd)
+    parsed = json.loads(out.strip())
+    assert parsed["v"].startswith("v22.") and parsed["ok"] is True, parsed
+    for argv in (
+        ("npm", "--version"),
+        ("pnpm", "--version"),
+        ("ssh", "-V"),
+        ("rsync", "--version"),
+        ("tmux", "-V"),
+        ("patch", "--version"),
+        ("diff", "--version"),
+        ("tree", "--version"),
+        ("yq", "--version"),
+        ("seqkit", "version"),
+        ("csvtk", "version"),
+        ("pdftoppm", "-v"),
+    ):
+        command("slim", *argv, cwd=cwd)
+
+
+def slim_remote_routing(cwd):
+    for tool_name, expected_tier, expected_env in (
+        ("STAR", "core", "align"),
+        ("DESeq2", "core", "bio"),
+        ("vina", "full", "chem"),
+        ("pyscenic", "full", "sc-ext"),
+    ):
+        result = subprocess.run([BIOENV, "which", tool_name], cwd=cwd, capture_output=True, text=True, check=True)
+        out = result.stdout
+        assert f"Compute tier: {expected_tier}" in out and f"Environment: {expected_env}" in out, out
+    remote = json.loads(subprocess.check_output([BIOENV, "list", "--remote", "--json"], cwd=cwd, text=True))
+    assert len(remote) >= 140, len(remote)
+
+
 def chem_stack(cwd):
     (cwd / "aspirin.smi").write_text("CC(=O)Oc1ccccc1C(=O)O aspirin\n", encoding="ascii")
     command("chem", "obabel", "aspirin.smi", "-O", "aspirin.pdbqt", "--gen3d", cwd=cwd)
@@ -196,24 +311,35 @@ def main():
     manifest = json.loads((ROOT / "tools.json").read_text(encoding="utf-8"))
     with tempfile.TemporaryDirectory(prefix="bioenv-functional-") as directory:
         cwd = Path(directory)
-        fixtures(cwd)
-        tests = [
-            ("Python: Scanpy, LIANA, RDKit, CJK plot", "bio", lambda: command("bio", "python", "-c", PYTHON_ANALYSIS, cwd=cwd)),
-            ("R: DESeq2, Seurat, fgsea, PNG", "bio", lambda: command("bio", "Rscript", "--vanilla", "-e", R_ANALYSIS, cwd=cwd)),
-            ("BWA and samtools", "align", lambda: bwa_and_samtools(cwd)),
-            ("fastp", "qc", lambda: qc(cwd)),
-            ("BLAST", "seq", lambda: blast(cwd)),
-            ("Seurat 4 PCA", "r-legacy", lambda: command("r-legacy", "Rscript", "--vanilla", "-e",
-                "stopifnot(packageVersion('Seurat') < '5.0.0')\n" + SEURAT_PCA, cwd=cwd)),
-            ("GATK with Java 17", "gatk", lambda: java_tool(cwd, "gatk", "gatk", "--version", 17)),
-            ("snpEff with Java 21", "variant", lambda: java_tool(cwd, "variant", "snpEff", "-version", 21)),
-            ("CADD: OpenBabel, Vina, Foldseek, descriptastorus", "chem", lambda: chem_stack(cwd)),
-            ("Single-cell ext: pySCENIC, mofapy2, harmony", "sc-ext", lambda: sc_ext_stack(cwd)),
-            ("Assay: fcsparser, pymzML, PyMassSpec, trackpy", "assay", lambda: assay_stack(cwd)),
-        ]
-        required = {"bio", "align", "qc"}
-        if manifest["tier"] in {"full", "dl"}:
-            required.update({"seq", "r-legacy", "gatk", "variant", "chem", "sc-ext", "assay"})
+        if manifest["tier"] == "slim":
+            tests = [
+                ("Python: Polars, DuckDB, AnnData backed, Office, CJK", "slim",
+                 lambda: command("slim", "python", "-c", SLIM_PYTHON, cwd=cwd)),
+                ("R: tidyverse, data.table, survival, Arrow, ragg CJK", "slim",
+                 lambda: command("slim", "Rscript", "--vanilla", "-e", SLIM_R, cwd=cwd)),
+                ("Node.js 22 & Agent OS/CLI tools", "slim", lambda: slim_runtime_tools(cwd)),
+                ("Remote compute catalog routing (core/full)", "slim", lambda: slim_remote_routing(cwd)),
+            ]
+            required = {"slim"}
+        else:
+            fixtures(cwd)
+            tests = [
+                ("Python: Scanpy, LIANA, RDKit, CJK plot", "bio", lambda: command("bio", "python", "-c", PYTHON_ANALYSIS, cwd=cwd)),
+                ("R: DESeq2, Seurat, fgsea, PNG", "bio", lambda: command("bio", "Rscript", "--vanilla", "-e", R_ANALYSIS, cwd=cwd)),
+                ("BWA and samtools", "align", lambda: bwa_and_samtools(cwd)),
+                ("fastp", "qc", lambda: qc(cwd)),
+                ("BLAST", "seq", lambda: blast(cwd)),
+                ("Seurat 4 PCA", "r-legacy", lambda: command("r-legacy", "Rscript", "--vanilla", "-e",
+                    "stopifnot(packageVersion('Seurat') < '5.0.0')\n" + SEURAT_PCA, cwd=cwd)),
+                ("GATK with Java 17", "gatk", lambda: java_tool(cwd, "gatk", "gatk", "--version", 17)),
+                ("snpEff with Java 21", "variant", lambda: java_tool(cwd, "variant", "snpEff", "-version", 21)),
+                ("CADD: OpenBabel, Vina, Foldseek, descriptastorus", "chem", lambda: chem_stack(cwd)),
+                ("Single-cell ext: pySCENIC, mofapy2, harmony", "sc-ext", lambda: sc_ext_stack(cwd)),
+                ("Assay: fcsparser, pymzML, PyMassSpec, trackpy", "assay", lambda: assay_stack(cwd)),
+            ]
+            required = {"bio", "align", "qc"}
+            if manifest["tier"] in {"full", "dl"}:
+                required.update({"seq", "r-legacy", "gatk", "variant", "chem", "sc-ext", "assay"})
         failures = 0
         print(f"{'Status':6} {'Environment':12} Test", flush=True)
         for name, env, test in tests:

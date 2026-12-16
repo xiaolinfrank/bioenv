@@ -36,6 +36,8 @@ sc-ext    linux-64       pkgs= 220 dl= 0.34GB  numpy=1.23.5 pandas=2.3.3 python=
 sc-ext    linux-aarch64  pkgs= 218 dl= 0.32GB  numpy=1.23.5 pandas=2.3.3 python=3.10.22 pytorch=2.13.0 pyscenic=0.12.1 mofapy2=0.7.5
 seq       linux-64       pkgs= 193 dl= 0.65GB  blast=2.17.0 htslib=1.25 numpy=2.5.5 openjdk=27.0.1.1 python=3.12.16
 seq       linux-aarch64  pkgs= 194 dl= 0.64GB  blast=2.16.0 htslib=1.25 numpy=2.5.5 openjdk=27.0.1.1 python=3.12.16
+slim      linux-64       pkgs= 600 dl= 1.05GB  pysam=0.24.1 numpy=2.5.5 pandas=2.3.3 python=3.12.16 nodejs=22.23.5 r-base=4.5.3 anndata=0.13.5 mcp=2.3.0
+slim      linux-aarch64  pkgs= 600 dl= 1.03GB  pysam=0.24.1 numpy=2.5.5 pandas=2.3.3 python=3.12.16 nodejs=22.23.5 r-base=4.5.3 anndata=0.13.5 mcp=2.3.0
 sv-manta  linux-64       pkgs=  29 dl= 0.08GB  python=2.7.15
 sv-manta  linux-aarch64  pkgs=  29 dl= 0.08GB  python=2.7.15
 variant   linux-64       pkgs= 168 dl= 0.64GB  htslib=1.24 pysam=0.24.0 samtools=1.24 cnvkit=0.9.13 snpeff=5.4.0c numpy=1.26.4 openjdk=21.0.13.1 pandas=2.3.3 python=3.10.22 r-base=4.5.3

@@ -1,4 +1,4 @@
-# bioenv —— 通用生物信息分析容器的环境规格（v0.4）
+# bioenv —— 通用生物信息分析容器的环境规格（v0.5）
 # 设计说明见 docs/生信通用容器环境_调研与设计方案.md
 #
 # 分层原则（v0.1 实测求解失败后调整）：
@@ -10,7 +10,7 @@
 
 [workspace]
 name = "bioenv"
-version = "0.4.1"
+version = "0.5.0"
 channels = ["conda-forge", "bioconda"]
 platforms = ["linux-64", "linux-aarch64"]
 
@@ -483,7 +483,101 @@ xkeyboard-config = "<=2.44"
 [feature.assay.pypi-dependencies]
 PyMassSpec = "*"
 
+# 智能体常驻运行时与轻量分析环境（Python 3.12 + 基础 R 4.5 + Node.js 22 LTS，不含 Bioconductor/编译链/重型生信栈）
+[feature.slim.dependencies]
+python = "3.12.*"
+r-base = "4.5.*"
+nodejs = "22.*"
+pnpm = "*"
+pip = "*"
+uv = "*"
+# Python 数据探查与轻量统计（pandas 对齐 bio 的 2.x 避免 3.x API 漂移）
+numpy = "*"
+scipy = "*"
+pandas = ">=2.2,<3"
+polars = "*"
+pyarrow = "*"
+python-duckdb = "*"
+openpyxl = "*"
+xlrd = "*"
+pyyaml = "*"
+h5py = "*"
+anndata = "*"
+rdata = "*"
+scikit-learn = "*"
+statsmodels = "*"
+networkx = "*"
+lifelines = "*"
+# Python 轻量可视化、文档与报告
+matplotlib = "*"
+seaborn = "*"
+plotly = "*"
+matplotlib-venn = "*"
+cairosvg = "*"
+pillow = "*"
+poppler = "*"
+pypdf = "*"
+pdfplumber = "*"
+python-docx = "*"
+python-pptx = "*"
+pandoc = "*"
+weasyprint = "*"
+reportlab = "*"
+# 智能体网络、MCP 与胶水库
+httpx = "*"
+socksio = "*"
+requests = "*"
+aiohttp = "*"
+websockets = "*"
+beautifulsoup4 = "*"
+lxml = "*"
+pydantic = "*"
+python-dotenv = "*"
+tenacity = "*"
+tqdm = "*"
+mcp = "*"
+# 轻量生信探查与现代 CLI
+biopython = "*"
+pysam = "*"
+seqkit = "*"
+csvtk = "*"
+ripgrep = "*"
+fd-find = "*"
+jq = "*"
+yq = "*"
+sqlite = "*"
+git = "*"
+git-lfs = "*"
+pigz = "*"
+zstd = "*"
+# 基础 R 4.5 统计与出版级绘图（与 bio 对齐 R 4.5，不含 Bioconductor 与编译链）
+r-tidyverse = "*"
+"r-data.table" = "*"
+r-pheatmap = "*"
+r-ggpubr = "*"
+r-ggrepel = "*"
+r-patchwork = "*"
+r-cowplot = "*"
+r-viridis = "*"
+r-rcolorbrewer = "*"
+r-ragg = "*"
+r-survival = "*"
+r-survminer = "*"
+r-rstatix = "*"
+r-janitor = "*"
+r-readxl = "*"
+r-writexl = "*"
+r-openxlsx = "*"
+r-arrow = "*"
+r-jsonlite = "*"
+r-yaml = "*"
+r-rmarkdown = "*"
+r-knitr = "*"
+r-remotes = "*"
+xkeyboard-config = "<=2.44"
+
 [environments]
+slim = { features = ["slim"], no-default-feature = true }
 bio = { features = ["analysis"], no-default-feature = true }
 r-legacy = { features = ["r-legacy"], no-default-feature = true }
 qc = { features = ["qc"], no-default-feature = true }

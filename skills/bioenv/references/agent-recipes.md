@@ -3,6 +3,7 @@
 在目标容器完成 `bioenv info`、工具查询与 `bioenv refs` 后，按任务选择模板。从任务工作目录运行命令。输入文件、物种、索引版本和统计设计均须由任务提供。每个 Bash 块用 Bash 执行，`set -euo pipefail` 使失败在当前步骤返回。
 
 - [外部 sandbox 执行](#外部-sandbox-执行)
+- [`slim` 运行时快速探查与跨层交接](#slim-运行时快速探查与跨层交接)
 - [Bulk RNA-seq](#bulk-rna-seq)
 - [单细胞与调控网络](#单细胞与调控网络)
 - [变异检测与注释](#变异检测与注释)
@@ -44,6 +45,79 @@ fi
 ```
 
 `bash -lc` 后的 `bioenv` 占 `$0`，工作目录和脚本分别传给 `$1`、`$2`。任务脚本需接收额外参数时继续传位置参数，或让它读取工作目录内的参数文件。外部 shell 变量只有显式传入才会进入容器。Docker exec 也不会继承容器入口进程后来导出的变量。执行时核对任务配置中的线程、临时目录和基准模式，必要时通过 `docker exec -e` 传递任务已配置的值。
+
+## `slim` 运行时快速探查与跨层交接
+
+当智能体运行在 `bioenv-slim`（`bioenv info` 显示 `tier: slim`）时，先在本地完成数据体检、参考库核验和轻量统计/绘图；需要重型生信工具时，把脚本落盘到共享的 `/workspace/scripts/` 再通过平台计算投送通道提交到 `core` 或 `full`。
+
+### 1. 本地低内存数据探查与远端工具路由
+
+```bash
+set -euo pipefail
+# 1) 确认自身运行时、/refs 就绪库与远端计算层工具归属
+bioenv info
+bioenv which DESeq2          # -> Compute tier: core, Environment: bio
+bioenv which vina            # -> Compute tier: full, Environment: chem
+bioenv refs --json | jq -r '.data.datasets | to_entries[] | select(.value.status=="READY") | [.key, .value.path] | @tsv'
+
+# 2) FASTA/FASTQ 与大表格快速探查（无需拉起 core/full）
+seqkit stats input/reads_R1.fq.gz
+csvtk headers -t input/samples.tsv
+```
+
+用 Python 低内存探查大 `.h5ad`（`backed='r'`）、Parquet/CSV 与 `.rds` 元数据（保存为 `inspect_inputs.py`，在 `slim` 本地直接 `python inspect_inputs.py`）：
+
+```python
+from pathlib import Path
+import anndata as ad
+import duckdb
+import rdata
+
+# 低内存读取大 h5ad 维度与 obs 列（不加载稀疏计数矩阵）
+h5ad_path = Path("input/atlas.h5ad")
+if h5ad_path.is_file():
+    backed = ad.read_h5ad(h5ad_path, backed="r")
+    print("H5AD shape:", backed.shape, "obs cols:", list(backed.obs.columns)[:12])
+    backed.file.close()
+
+# 用 DuckDB 直接统计大 TSV/Parquet
+tsv_path = Path("input/counts.tsv.gz")
+if tsv_path.is_file():
+    print(duckdb.sql(f"SELECT count(*) AS n_rows FROM read_csv_auto('{tsv_path}')").fetchall())
+
+# 纯 Python 预览 R .rds 顶层键名
+rds_path = Path("input/meta.rds")
+if rds_path.is_file():
+    obj = rdata.read_rds(rds_path)
+    print("RDS type:", type(obj))
+```
+
+### 2. 基础 R 4.5 本地统计与 Parquet 互通出图
+
+`slim` 与 `core`/`full` 共用 R 4.5 与 `arrow`/`ragg`，适合在重型分析前后做快速清洗、生存分析与出版级中文图排版：
+
+```r
+library(arrow)
+library(data.table)
+library(ggplot2)
+library(survival)
+library(ragg)
+
+# 读取 Python 在 /workspace 写出的 Parquet 表并绘制中文 PNG
+df <- as.data.table(arrow::read_parquet("results/summary.parquet"))
+p <- ggplot(df, aes(group, score, fill = group)) +
+  geom_boxplot(alpha = 0.8) +
+  labs(title = "组间评分分布", x = "分组", y = "评分") +
+  theme_minimal(base_family = "Noto Sans CJK SC")
+ggsave("results/figures/group_score.png", p, device = ragg::agg_png,
+       width = 5, height = 3.5, dpi = 200)
+```
+
+### 3. 跨层交接清单（从 `slim` 投送到 `core` / `full`）
+
+1. 所有脚本写到共享工作区（如 `/workspace/scripts/run_deseq2.R`），输入输出全部使用 `/workspace/...` 路径，参考库引用 `/refs/...`（先在 `slim` 内确认 `status == "READY"`）。
+2. 在 `slim` 先做基础语法检查（`python -m py_compile`、`bash -n`、`Rscript --vanilla -e "parse(file='...')"`），减少无效重任务提交。
+3. 按 `bioenv which <tool>` 查得的 `tier`（`core` 或 `full`）与 `env` 投送作业；作业完成后回到 `slim` 读取 `/workspace/results/`，用 `python-docx`/`python-pptx`/`weasyprint`/`pdftoppm` 组装并自检终稿报告。
 
 ## Bulk RNA-seq
 

@@ -1,10 +1,11 @@
 ---
 name: bioenv
 description: >-
-  在 bioenv 生信容器内开展生物信息分析，发现预装工具、选择 Pixi 环境、使用本地参考数据并排查运行故障。
-  当用户提到 bioenv、Biomni Benchmark、docker exec 分析容器、运行 R/Python 组学脚本、调用测序工具、
-  RNA-seq、单细胞或离线富集时使用。Use for bioinformatics container execution, sequencing tools,
-  R/Python omics workflows, offline references, and headless plotting in bioenv.
+  在 bioenv 生信容器体系（slim 智能体运行时 + core/full 计算层）内开展生物信息分析，
+  发现预装工具、决定本地快跑还是投送计算层、选择 Pixi 环境、使用本地参考数据并排查运行故障。
+  当用户提到 bioenv、bioenv-slim、BiomniBench、docker exec 分析容器、运行 R/Python 组学脚本、
+  调用测序工具、RNA-seq、单细胞或离线富集时使用。Use for bioinformatics container execution,
+  slim-to-compute routing, sequencing tools, R/Python omics workflows, offline references, and headless plotting in bioenv.
 ---
 
 # bioenv 生信分析容器
@@ -26,21 +27,31 @@ docker exec "$BIOENV_CONTAINER" bash -lc 'cd -- "$1" && bioenv info' bioenv "$wo
 
 无 TTY 执行。需要传递 stdin 时单独加 `-i`。容器选择、挂载核对、日志和退出码见[执行模板](references/agent-recipes.md#外部-sandbox-执行)。
 
-### 模式 B：在容器内直接执行
+### 模式 B：在 `core` / `full` 计算容器内直接执行
 
 ```bash
 if [ -d /opt/bioenv ]; then
-  printf '%s\n' '在当前容器执行'
+  bioenv info
 else
   printf '%s\n' '定位任务分配的 bioenv 容器'
 fi
 ```
 
-发现 `/opt/bioenv` 后用 `bioenv info` 确认运行环境。进入平台给出的任务目录，再直接执行命令。
+确认 `tier` 为 `core` 或 `full` 后进入平台给出的任务目录，直接执行命令或通过 `bioenv run <env>` 切换环境。
 
-```bash
-cd -- "$workdir" && bioenv info
-```
+### 模式 C：在 `bioenv-slim` 智能体运行时内执行并向 `core` / `full` 投送计算
+
+当 `bioenv info` 显示 `tier: slim` 时，当前容器为轻量智能体运行时（含 Python 3.12、基础 R 4.5、Node.js 22 LTS、数据探查与报告工具，**不含 Bioconductor、编译器链与重型生信工具**）。遵循**控制面轻分析 + 计算层重分析**分工：
+
+1. **本地快查与轻量分析**：在 `slim` 内直接探查 `/workspace` 与 `/refs:ro`、做基础统计与中英文出图、编写与语法检查脚本、整理交付报告；
+2. **远端能力查询**：运行 `bioenv list --remote` 或 `bioenv which <tool/package>`（如 `bioenv which STAR`、`bioenv which DESeq2`、`bioenv which vina`），确定目标工具所属计算层级（`core` 或 `full`）与环境名；
+3. **跨层共享目录交接**：将待执行的分析脚本与输入参数写入共享的 `/workspace`（如 `/workspace/scripts/run.R`），通过平台提供的 `core` / `full` 计算投送通道执行，结果写回 `/workspace/results/` 后在 `slim` 内回读汇总。**严禁**通过容器私有 `/tmp` 跨层传文件，也**严禁**在 `slim` 内尝试补装 `core`/`full` 已内置的 Bioconductor 或重型生信栈。
+
+| 任务类型 | 推荐执行层级 | 典型工具与说明 |
+|---|---|---|
+| 数据探查、表头/结构检查、基础 Python/R 清洗与统计、静图/PDF/DOCX/PPTX 报告、Node.js 脚本 | **`slim` 本地** | `polars`、`duckdb`、`pandas`、`anndata`（`backed='r'`）、`rdata`、`tidyverse`、`data.table`、`survival`、`ggplot2`/`ragg`、`seqkit`、`csvtk`、`rg`/`fd`/`jq`/`yq`、`node`/`pnpm`/`uvx` |
+| Bulk RNA-seq、常规比对、主流单细胞与细胞通讯、蛋白组差异、Bioconductor 离线富集、R 源码编译 | **投送 `core`** | `fastp`、`STAR`、`salmon`、`bwa-mem2`、`DESeq2`、`edgeR`、`limma`、`DEqMS`、`Scanpy`、`LIANA`、`Seurat 5`、`Signac`、`clusterProfiler`、`fgsea`、`org.Hs.eg.db` |
+| Seurat v4 旧脚本、变异检测/注释、表观/CRISPR、进化/组装、宏基因组/原核注释、Hi-C、CADD 分子对接、调控网络、流式/质谱/追踪 | **投送 `full`** | `r-legacy`、`GATK`、`snpEff`、`VEP`、`Manta`、`PLINK2`、`MACS3`、`MAGeCK`、`BLAST`、`IQ-TREE`、`SPAdes`、`Kraken2`、`Bakta`、`CheckM2`、`chem`（Vina/Foldseek/PyMOL/GROMACS）、`sc-ext`（pySCENIC/mofapy2）、`assay` |
 
 ## 第 0 步：先发现，再编写脚本
 
@@ -49,13 +60,16 @@ cd -- "$workdir" && bioenv info
 ```bash
 bioenv info
 bioenv list
+# 若 tier 为 slim，额外查询远端 core/full 计算层可用工具：
+bioenv list --remote
 bioenv which Rscript
 bioenv refs
 ```
 
-- `bioenv list [关键词]` 按名称或描述检索。按领域缩小范围时运行 `bioenv list --domain <domain>`，分类取自 `bioenv list` 的领域列。
+- `bioenv list [关键词]` 按名称或描述检索本地工具；在 `slim` 中加 `--remote`（可配合 `--tier core|full`、`--domain <domain>`、`--env <env>`）检索远端计算层工具。
+- `bioenv which <名称>` 在 `slim` 中会自动回退查询 `/opt/bioenv/remote-catalog.json`（同时覆盖 CLI 命令与核心 Python/R 包），直接返回目标所属的计算层级与环境名。
 - 逐个确认方案依赖的命令名、所在环境和实际路径。大小写与版本相关的 CLI 名称以清单为准。
-- 也可直接查 `/opt/bioenv/TOOLS.md` 或 `/opt/bioenv/tools.json`。参考数据清单可读 `/refs/MANIFEST.yaml`。
+- 也可直接查 `/opt/bioenv/TOOLS.md`、`/opt/bioenv/tools.json`（及 `slim` 中的 `/opt/bioenv/remote-catalog.json`）。参考数据清单可读 `/refs/MANIFEST.yaml`。
 - Python/R 库在拟使用的解释器里验证。`command -v` 只能检查可执行文件。
 
 ```bash
@@ -96,13 +110,14 @@ bioenv run r-legacy Rscript --vanilla -e 'print(packageVersion("Seurat"))'
 | 单细胞调控网络、多组学因子分解与免疫组库 | `bioenv run sc-ext python scenic_mofa.py`（含 pySCENIC、arboreto、mofapy2、harmony-pytorch、airr） |
 | Python 流式细胞术、质谱 mzML/GC-MS 与粒子追踪 | `bioenv run assay python assay_analysis.py`（含 fcsparser、pymzML、PyMassSpec `pyms`、trackpy） |
 
-镜像层级按 `core` → `full` → `dl` 累加；当前正式发布与验收基线为 `core` 与 `full`，`dl` 层暂不发布（待 GPU 服务器阶段统一验证）。环境缺失时请求平台分配对应层级或旁路镜像。各层环境和双架构版本见[环境与版本](references/environments.md)。
+镜像层级包含平行分支 `slim`（智能体运行时，1 环境）以及累加计算层 `core` → `full` → `dl`；当前正式发布与验收基线为 `slim`、`core` 与 `full`，`dl` 层暂不发布（待 GPU 服务器阶段统一验证）。在 `slim` 中遇重型生信需求时向 `core`/`full` 投送计算；在计算层环境缺失时请求平台分配对应层级或旁路镜像。各层环境和双架构版本见[环境与版本](references/environments.md)。
 
 ## 确认缺包后，按任务临时安装
 
 仅在任务允许联网、确实缺包、且所需镜像层级已经核对时临时安装。`BIOENV_BENCHMARK_MODE=1`、`--network none` 或任务明确离线时，停止安装并报告缺失项。
 
 - `/opt/bioenv` 是只读基线。禁止在此修改文件或环境，禁止使用 Anaconda `defaults` 渠道。
+- **在 `slim` 运行时中，禁止补装 `core`/`full` 已预装的 Bioconductor、Seurat、Scanpy、RDKit、PyTorch 等重型库或需 C/C++/Fortran 编译的包**——此类任务必须投送至 `core`/`full` 执行。`slim` 仅允许通过 `uv run --with` / 纯 R 包 / `npx` 临时补齐轻量胶水工具。
 - R 禁止 `BiocManager::install(..., update = TRUE)` 和 `install_github(..., upgrade = "always")`。
 - 优先使用任务本地 Python overlay `uv run --with <pkg> python script.py`，将环境和缓存放到任务目录。也可创建 `<workdir>/.bioenv/venv`。
 - R 把 `R_LIBS_USER` 放在 `<workdir>/.bioenv/R` 下。入口脚本按 `<平台>/<R主次版本>` 分隔用户库，`r-legacy` 和 `bio` 各自安装、各自加载。
